@@ -34,3 +34,11 @@
     background: var(--color-text-tertiary);
   }
 }
+
+/* Window notch harus transparan penuh agar sudut membulat terlihat */
+html[data-window="notch"],
+html[data-window="notch"] body,
+html[data-window="notch"] #root {
+  background: transparent !important;
+  overflow: hidden;
+}

@@ -1,0 +1,86 @@
+import { create } from "zustand";
+import { listen } from "@tauri-apps/api/event";
+import * as api from "../lib/todo";
+
+interface TodoStore {
+  todos: api.Todo[];
+  categories: api.TodoCategory[];
+  loaded: boolean;
+  init: () => Promise<void>;
+  load: () => Promise<void>;
+  create: (input: Parameters<typeof api.todoCreate>[0]) => Promise<void>;
+  update: (input: Parameters<typeof api.todoUpdate>[0]) => Promise<void>;
+  toggle: (id: number, done: boolean) => Promise<void>;
+  remove: (id: number) => Promise<void>;
+  clearCompleted: () => Promise<void>;
+  addCategory: (name: string) => Promise<void>;
+  removeCategory: (id: number) => Promise<void>;
+}
+
+export const useTodoStore = create<TodoStore>((set, get) => ({
+  todos: [],
+  categories: [],
+  loaded: false,
+
+  init: async () => {
+    if (get().loaded) return;
+    await get().load();
+    await listen("todos-changed", () => {
+      get().load();
+    });
+  },
+
+  load: async () => {
+    try {
+      const [todos, categories] = await Promise.all([
+        api.todoList(),
+        api.todoCategoriesList(),
+      ]);
+      set({ todos, categories, loaded: true });
+    } catch (e) {
+      console.error("todo load failed:", e);
+      set({ loaded: true });
+    }
+  },
+
+  create: async (input) => {
+    await api.todoCreate(input);
+    await get().load();
+  },
+
+  update: async (input) => {
+    await api.todoUpdate(input);
+    await get().load();
+  },
+
+  toggle: async (id, done) => {
+    set((s) => ({
+      todos: s.todos.map((t) => (t.id === id ? { ...t, done } : t)),
+    }));
+    try {
+      await api.todoToggle(id, done);
+    } finally {
+      await get().load();
+    }
+  },
+
+  remove: async (id) => {
+    await api.todoDelete(id);
+    await get().load();
+  },
+
+  clearCompleted: async () => {
+    await api.todoClearCompleted();
+    await get().load();
+  },
+
+  addCategory: async (name) => {
+    await api.todoCategoryCreate(name);
+    await get().load();
+  },
+
+  removeCategory: async (id) => {
+    await api.todoCategoryDelete(id);
+    await get().load();
+  },
+}));

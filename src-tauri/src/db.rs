@@ -58,8 +58,29 @@ CREATE TABLE IF NOT EXISTS settings (
 );
 "#;
 
+const MIGRATION_V2: &str = r#"
+CREATE TABLE IF NOT EXISTS lyrics_cache (
+    cache_key TEXT PRIMARY KEY,
+    track_name TEXT NOT NULL,
+    artist_name TEXT NOT NULL,
+    album_name TEXT,
+    duration_ms INTEGER,
+    synced_lyrics TEXT,
+    plain_lyrics TEXT,
+    source TEXT NOT NULL,
+    fetched_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+"#;
+
+const MIGRATION_V3: &str = r#"
+ALTER TABLE notes ADD COLUMN title TEXT;
+ALTER TABLE notes ADD COLUMN note_date TEXT;
+"#;
+
 const MIGRATIONS: &[(i64, &str)] = &[
     (1, INITIAL_SCHEMA),
+    (2, MIGRATION_V2),
+    (3, MIGRATION_V3),
 ];
 
 pub fn init(app: &tauri::AppHandle) -> Result<Connection, Box<dyn std::error::Error>> {
@@ -104,4 +125,35 @@ fn run_migrations(conn: &mut Connection) -> Result<(), rusqlite::Error> {
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn migrations_create_all_tables() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        run_migrations(&mut conn).unwrap();
+
+        let tables: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM sqlite_master
+                 WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name != '_migrations'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(tables, 8); // 7 awal + lyrics_cache
+
+        // Pastikan migrasi v3 menambah kolom notes
+        let mut stmt = conn.prepare("PRAGMA table_info(notes)").unwrap();
+        let cols: Vec<String> = stmt
+            .query_map([], |r| r.get::<_, String>(1))
+            .unwrap()
+            .filter_map(|r| r.ok())
+            .collect();
+        assert!(cols.contains(&"title".to_string()));
+        assert!(cols.contains(&"note_date".to_string()));
+    }
 }
