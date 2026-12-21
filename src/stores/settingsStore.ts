@@ -17,6 +17,10 @@ export interface AureoSettings {
   notifications_enabled: boolean;
   hotkey_toggle_notch: string;
   update_manifest_url: string;
+  notch_lyrics_mode: boolean;
+  notch_compact_lyrics_width: number;
+  notch_lyrics_height: number;
+  lyrics_offset_ms: number;
 }
 
 export const DEFAULT_SETTINGS: AureoSettings = {
@@ -33,6 +37,10 @@ export const DEFAULT_SETTINGS: AureoSettings = {
   notifications_enabled: true,
   hotkey_toggle_notch: "Alt+Space",
   update_manifest_url: "",
+  notch_lyrics_mode: false,
+  notch_compact_lyrics_width: 420,
+  notch_lyrics_height: 340,
+  lyrics_offset_ms: 0,
 };
 
 interface SettingsState {

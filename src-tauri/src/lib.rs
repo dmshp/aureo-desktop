@@ -52,7 +52,7 @@ pub fn run() {
             let conn = db::init(app.handle())?;
             app.manage(Mutex::new(conn));
             app.manage(windows::notch::NotchUiState::default());
-            app.manage(reminder::ReminderState::default());
+            // app.manage(reminder::ReminderState::default());
 
             let db_state = app.state::<Mutex<Connection>>();
             if let Err(e) = windows::notch::init(app.handle(), db_state.inner()) {
@@ -189,6 +189,7 @@ pub fn run() {
             media::media_control,
             media::media_seek,
             media::media_get_history,
+            media::music_dashboard_get,
             lyrics::lyrics_fetch,
             shelf::shelf_list,
             shelf::shelf_add_paths,

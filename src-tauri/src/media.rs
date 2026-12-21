@@ -3,7 +3,7 @@ use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
 use std::sync::mpsc::{self, Sender};
 use std::sync::Mutex;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter, Manager, State};
 use windows::core::Interface;
 use windows::Foundation::IAsyncOperation;
@@ -54,6 +54,23 @@ pub struct MusicHistoryItem {
     pub played_at: String,
 }
 
+#[derive(Clone, Serialize)]
+pub struct MusicDashboardTopSong {
+    pub title: String,
+    pub artist: Option<String>,
+    pub album: Option<String>,
+    pub play_count: i64,
+    pub total_ms: i64,
+}
+
+#[derive(Clone, Serialize)]
+pub struct MusicDashboard {
+    pub total_ms: i64,
+    pub total_plays: i64,
+    pub unique_songs: i64,
+    pub top_songs: Vec<MusicDashboardTopSong>,
+}
+
 pub enum MediaCommand {
     GetState(std::sync::mpsc::SyncSender<MediaState>),
     Control(String),
@@ -83,8 +100,15 @@ pub fn spawn_worker(app: AppHandle) {
         let mut art_cache_key: Option<String> = None;
         let mut art_cache_val: Option<String> = None;
         let mut last_history_key: Option<String> = None;
+        let mut current_history_id: Option<i64> = None;
+        let mut pending_listened_ms: i64 = 0;
+        let mut last_tick = Instant::now();
 
         loop {
+            let now_inst = Instant::now();
+            let dt_ms = now_inst.duration_since(last_tick).as_millis() as i64;
+            last_tick = now_inst;
+
             while let Ok(cmd) = rx.try_recv() {
                 match cmd {
                     MediaCommand::GetState(reply) => {
@@ -103,18 +127,58 @@ pub fn spawn_worker(app: AppHandle) {
 
             match query_smtc(&mut art_cache_key, &mut art_cache_val) {
                 Ok(state) => {
-                    if let Some(ref title) = state.title {
-                        if !title.is_empty() {
-                            let key = format!(
-                                "{}|{}",
-                                title,
-                                state.artist.clone().unwrap_or_default()
-                            );
-                            if last_history_key.as_deref() != Some(key.as_str()) {
-                                last_history_key = Some(key);
-                                record_history(&app, &state);
+                    if state.available {
+                        if let Some(ref title) = state.title {
+                            if !title.trim().is_empty() {
+                                let key = format!(
+                                    "{}|{}",
+                                    title,
+                                    state.artist.clone().unwrap_or_default()
+                                );
+
+                                if last_history_key.as_deref() != Some(key.as_str()) {
+                                    flush_listened(
+                                        &app,
+                                        current_history_id,
+                                        &mut pending_listened_ms,
+                                        state.duration_ms,
+                                    );
+                                    last_history_key = Some(key);
+                                    current_history_id = record_history(&app, &state);
+                                }
+
+                                if state.is_playing {
+                                    // Batasi delta agar sleep/resume tidak dihitung sebagai waktu dengar
+                                    let add = dt_ms.clamp(0, 1200);
+                                    pending_listened_ms += add;
+
+                                    if pending_listened_ms >= 4000 {
+                                        flush_listened(
+                                            &app,
+                                            current_history_id,
+                                            &mut pending_listened_ms,
+                                            state.duration_ms,
+                                        );
+                                    }
+                                } else {
+                                    flush_listened(
+                                        &app,
+                                        current_history_id,
+                                        &mut pending_listened_ms,
+                                        state.duration_ms,
+                                    );
+                                }
                             }
                         }
+                    } else {
+                        flush_listened(
+                            &app,
+                            current_history_id,
+                            &mut pending_listened_ms,
+                            None,
+                        );
+                        current_history_id = None;
+                        last_history_key = None;
                     }
 
                     let changed = match &last_emitted {
@@ -136,6 +200,15 @@ pub fn spawn_worker(app: AppHandle) {
                     }
                 }
                 Err(_) => {
+                    flush_listened(
+                        &app,
+                        current_history_id,
+                        &mut pending_listened_ms,
+                        None,
+                    );
+                    current_history_id = None;
+                    last_history_key = None;
+
                     let unavailable = MediaState::default();
                     let changed = last_emitted
                         .as_ref()
@@ -320,28 +393,63 @@ fn handle_seek(position_ms: i64) -> Result<(), String> {
     Ok(())
 }
 
-fn record_history(app: &AppHandle, state: &MediaState) {
-    if let Some(db) = app.try_state::<Mutex<Connection>>() {
-        if let Ok(conn) = db.lock() {
-            let recent_dup: i64 = conn
-                .query_row(
-                    "SELECT COUNT(*) FROM music_history
-                     WHERE COALESCE(title,'') = COALESCE(?1,'')
-                       AND COALESCE(artist,'') = COALESCE(?2,'')
-                       AND played_at >= datetime('now', '-5 minutes')",
-                    params![state.title, state.artist],
-                    |r| r.get(0),
-                )
-                .unwrap_or(0);
+fn record_history(app: &AppHandle, state: &MediaState) -> Option<i64> {
+    let db = app.try_state::<Mutex<Connection>>()?;
+    let conn = db.lock().ok()?;
 
-            if recent_dup == 0 {
+    let existing_id: Option<i64> = conn
+        .query_row(
+            "SELECT id FROM music_history
+             WHERE COALESCE(title,'') = COALESCE(?1,'')
+               AND COALESCE(artist,'') = COALESCE(?2,'')
+               AND played_at >= datetime('now', '-5 minutes')
+             ORDER BY id DESC LIMIT 1",
+            params![state.title, state.artist],
+            |r| r.get(0),
+        )
+        .ok();
+
+    if let Some(id) = existing_id {
+        let _ = conn.execute(
+            "UPDATE music_history
+             SET duration_ms = COALESCE(NULLIF(duration_ms, 0), ?1)
+             WHERE id = ?2",
+            params![state.duration_ms, id],
+        );
+        return Some(id);
+    }
+
+    let _ = conn.execute(
+        "INSERT INTO music_history (title, artist, album, duration_ms)
+         VALUES (?1, ?2, ?3, ?4)",
+        params![state.title, state.artist, state.album, state.duration_ms],
+    );
+    Some(conn.last_insert_rowid())
+}
+
+fn flush_listened(
+    app: &AppHandle,
+    id: Option<i64>,
+    pending: &mut i64,
+    duration_ms: Option<i64>,
+) {
+    if *pending <= 0 {
+        return;
+    }
+    if let Some(hid) = id {
+        if let Some(db) = app.try_state::<Mutex<Connection>>() {
+            if let Ok(conn) = db.lock() {
                 let _ = conn.execute(
-                    "INSERT INTO music_history (title, artist, album) VALUES (?1, ?2, ?3)",
-                    params![state.title, state.artist, state.album],
+                    "UPDATE music_history
+                     SET listened_ms = listened_ms + ?1,
+                         duration_ms = COALESCE(NULLIF(duration_ms, 0), ?2)
+                     WHERE id = ?3",
+                    params![*pending, duration_ms, hid],
                 );
             }
         }
     }
+    *pending = 0;
 }
 
 #[tauri::command]
@@ -400,4 +508,86 @@ pub fn media_get_history(db: State<'_, Mutex<Connection>>) -> Result<Vec<MusicHi
         }
     }
     Ok(out)
+}
+
+#[tauri::command]
+pub fn music_dashboard_get(
+    db: State<'_, Mutex<Connection>>,
+    range: String,
+    from: Option<String>,
+    to: Option<String>,
+) -> Result<MusicDashboard, String> {
+    let conn = db.lock().map_err(|e| e.to_string())?;
+
+    let filter = match range.as_str() {
+        "today" => "date(played_at, 'localtime') = date('now', 'localtime')".to_string(),
+        "week" => {
+            "date(played_at, 'localtime') >= date('now', 'localtime', '-6 days')".to_string()
+        }
+        "month" => {
+            "strftime('%Y-%m', played_at, 'localtime') = strftime('%Y-%m', 'now', 'localtime')"
+                .to_string()
+        }
+        "custom" => {
+            let f = from
+                .filter(|s| !s.trim().is_empty())
+                .unwrap_or_else(|| "1970-01-01".to_string());
+            let t = to
+                .filter(|s| !s.trim().is_empty())
+                .unwrap_or_else(|| "2999-12-31".to_string());
+            format!(
+                "date(played_at, 'localtime') >= date('{}') AND date(played_at, 'localtime') <= date('{}')",
+                f.replace('\'', ""),
+                t.replace('\'', "")
+            )
+        }
+        _ => "date(played_at, 'localtime') = date('now', 'localtime')".to_string(),
+    };
+
+    let ms_expr = "COALESCE(listened_ms, 0)";
+
+    let total_sql = format!(
+        "SELECT COALESCE(SUM({ms_expr}), 0), COUNT(*),
+                COUNT(DISTINCT LOWER(TRIM(COALESCE(title,''))) || '|' || LOWER(TRIM(COALESCE(artist,''))))
+         FROM music_history
+         WHERE {filter} AND title IS NOT NULL AND TRIM(title) != ''"
+    );
+
+    let (total_ms, total_plays, unique_songs): (i64, i64, i64) = conn
+        .query_row(&total_sql, [], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+        .map_err(|e| e.to_string())?;
+
+    let top_sql = format!(
+        "SELECT title, artist, album, COUNT(*) AS play_count, SUM({ms_expr}) AS total_ms
+         FROM music_history
+         WHERE {filter} AND title IS NOT NULL AND TRIM(title) != ''
+         GROUP BY LOWER(TRIM(title)), LOWER(TRIM(COALESCE(artist,'')))
+         ORDER BY play_count DESC, total_ms DESC
+         LIMIT 3"
+    );
+
+    let mut stmt = conn.prepare(&top_sql).map_err(|e| e.to_string())?;
+    let rows = stmt
+        .query_map([], |row| {
+            Ok(MusicDashboardTopSong {
+                title: row.get(0)?,
+                artist: row.get(1)?,
+                album: row.get(2)?,
+                play_count: row.get(3)?,
+                total_ms: row.get(4)?,
+            })
+        })
+        .map_err(|e| e.to_string())?;
+
+    let mut top_songs = Vec::new();
+    for r in rows {
+        top_songs.push(r.map_err(|e| e.to_string())?);
+    }
+
+    Ok(MusicDashboard {
+        total_ms,
+        total_plays,
+        unique_songs,
+        top_songs,
+    })
 }

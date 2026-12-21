@@ -112,8 +112,16 @@ pub fn notch_set_expanded(
     app: AppHandle,
     db: State<'_, Mutex<Connection>>,
     expanded: bool,
+    compact_lyrics: Option<bool>,
+    active_tab: Option<String>,
 ) -> Result<(), String> {
-    crate::windows::notch::set_expanded(&app, db.inner(), expanded)
+    crate::windows::notch::set_expanded(
+        &app,
+        db.inner(),
+        expanded,
+        compact_lyrics,
+        active_tab,
+    )
 }
 
 #[tauri::command]

@@ -6,18 +6,24 @@ use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut};
 
 pub const DEFAULT_COMPACT_W: f64 = 280.0;
 pub const DEFAULT_COMPACT_H: f64 = 44.0;
+pub const DEFAULT_COMPACT_LYRICS_W: f64 = 420.0;
 pub const DEFAULT_EXPANDED_W: f64 = 460.0;
 pub const DEFAULT_EXPANDED_H: f64 = 220.0;
+pub const DEFAULT_LYRICS_H: f64 = 340.0;
 pub const DEFAULT_TOP_OFFSET: f64 = 6.0;
 
 pub struct NotchUiState {
     pub expanded: AtomicBool,
+    pub compact_lyrics: AtomicBool,
+    pub active_tab: Mutex<String>,
 }
 
 impl Default for NotchUiState {
     fn default() -> Self {
         Self {
             expanded: AtomicBool::new(false),
+            compact_lyrics: AtomicBool::new(false),
+            active_tab: Mutex::new("music".to_string()),
         }
     }
 }
@@ -41,17 +47,24 @@ pub fn reposition_to_primary(app: &AppHandle, db: &Mutex<Connection>) -> Result<
         .get_webview_window("notch")
         .ok_or_else(|| "notch window tidak ditemukan".to_string())?;
 
-    let expanded = app
+    let (expanded, compact_lyrics, tab) = app
         .try_state::<NotchUiState>()
-        .map(|s| s.expanded.load(Ordering::Relaxed))
-        .unwrap_or(false);
+        .map(|s| {
+            let tab = s
+                .active_tab
+                .lock()
+                .map(|t| t.clone())
+                .unwrap_or_else(|_| "music".to_string());
+            (
+                s.expanded.load(Ordering::Relaxed),
+                s.compact_lyrics.load(Ordering::Relaxed),
+                tab,
+            )
+        })
+        .unwrap_or((false, false, "music".to_string()));
 
     let conn = db.lock().map_err(|e| e.to_string())?;
-    let (w, h) = if expanded {
-        expanded_size(&conn)
-    } else {
-        compact_size(&conn)
-    };
+    let (w, h) = current_size(&conn, expanded, compact_lyrics, &tab);
     let top_offset = crate::settings::f64_or(&conn, "notch_top_offset", DEFAULT_TOP_OFFSET);
     drop(conn);
 
@@ -80,21 +93,36 @@ pub fn set_expanded(
     app: &AppHandle,
     db: &Mutex<Connection>,
     expanded: bool,
+    compact_lyrics: Option<bool>,
+    active_tab: Option<String>,
 ) -> Result<(), String> {
     let win = app
         .get_webview_window("notch")
         .ok_or_else(|| "notch window tidak ditemukan".to_string())?;
 
-    if let Some(ui_state) = app.try_state::<NotchUiState>() {
+    let (cl, tab) = if let Some(ui_state) = app.try_state::<NotchUiState>() {
         ui_state.expanded.store(expanded, Ordering::Relaxed);
-    }
+        if let Some(v) = compact_lyrics {
+            ui_state.compact_lyrics.store(v, Ordering::Relaxed);
+        }
+        if let Some(t) = active_tab.as_ref() {
+            if let Ok(mut guard) = ui_state.active_tab.lock() {
+                *guard = t.clone();
+            }
+        }
+        let cl = ui_state.compact_lyrics.load(Ordering::Relaxed);
+        let tab = ui_state
+            .active_tab
+            .lock()
+            .map(|t| t.clone())
+            .unwrap_or_else(|_| "music".to_string());
+        (cl, tab)
+    } else {
+        (compact_lyrics.unwrap_or(false), "music".to_string())
+    };
 
     let conn = db.lock().map_err(|e| e.to_string())?;
-    let (w, h) = if expanded {
-        expanded_size(&conn)
-    } else {
-        compact_size(&conn)
-    };
+    let (w, h) = current_size(&conn, expanded, cl, &tab);
     let top_offset = crate::settings::f64_or(&conn, "notch_top_offset", DEFAULT_TOP_OFFSET);
 
     apply_geometry(&win, w, h, top_offset)?;
@@ -111,7 +139,7 @@ pub fn toggle_from_hotkey(app: &AppHandle) {
     let next = !current;
 
     let db = app.state::<Mutex<Connection>>();
-    if let Err(e) = set_expanded(app, db.inner(), next) {
+    if let Err(e) = set_expanded(app, db.inner(), next, None, None) {
         eprintln!("[aureo] hotkey toggle error: {e}");
     }
 }
@@ -140,7 +168,6 @@ pub fn apply_hotkey(
     let _ = gs.unregister_all();
 
     if let Err(e) = gs.register(shortcut) {
-        // Pulihkan hotkey lama jika pendaftaran baru gagal
         if let Some(prev) = previous.map(|s| s.trim()).filter(|s| !s.is_empty()) {
             if let Ok(prev_sc) = prev.parse::<Shortcut>() {
                 let _ = gs.register(prev_sc);
@@ -153,6 +180,43 @@ pub fn apply_hotkey(
 
     println!("[aureo] global hotkey aktif: {clean}");
     Ok(())
+}
+
+fn current_size(
+    conn: &Connection,
+    expanded: bool,
+    compact_lyrics: bool,
+    tab: &str,
+) -> (f64, f64) {
+    if expanded {
+        if tab == "music" {
+            lyrics_size(conn)
+        } else {
+            expanded_size(conn)
+        }
+    } else if compact_lyrics {
+        compact_lyrics_size(conn)
+    } else {
+        compact_size(conn)
+    }
+}
+
+fn compact_lyrics_size(conn: &Connection) -> (f64, f64) {
+    let w = crate::settings::f64_or(
+        conn,
+        "notch_compact_lyrics_width",
+        DEFAULT_COMPACT_LYRICS_W,
+    )
+    .clamp(320.0, 560.0);
+    let h = crate::settings::f64_or(conn, "notch_compact_height", DEFAULT_COMPACT_H);
+    (w, h.clamp(32.0, 80.0))
+}
+
+fn lyrics_size(conn: &Connection) -> (f64, f64) {
+    let (ew, _) = expanded_size(conn);
+    let h = crate::settings::f64_or(conn, "notch_lyrics_height", DEFAULT_LYRICS_H)
+        .clamp(240.0, 560.0);
+    (ew.max(360.0), h)
 }
 
 fn compact_size(conn: &Connection) -> (f64, f64) {

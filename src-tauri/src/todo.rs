@@ -158,11 +158,20 @@ pub fn todo_update(
 
     {
         let conn = db.lock().map_err(|e| e.to_string())?;
-        let affected = conn
+                let affected = conn
             .execute(
                 "UPDATE todos
-                 SET title = ?1, description = ?2, done = ?3, priority = ?4,
-                     deadline = ?5, category_id = ?6, updated_at = datetime('now')
+                 SET title = ?1,
+                     description = ?2,
+                     done = ?3,
+                     priority = ?4,
+                     deadline_notified_for = CASE
+                         WHEN COALESCE(deadline, '') = COALESCE(?5, '') THEN deadline_notified_for
+                         ELSE NULL
+                     END,
+                     deadline = ?5,
+                     category_id = ?6,
+                     updated_at = datetime('now')
                  WHERE id = ?7",
                 params![
                     clean_title,
@@ -196,7 +205,11 @@ pub fn todo_toggle(
         let conn = db.lock().map_err(|e| e.to_string())?;
         let affected = conn
             .execute(
-                "UPDATE todos SET done = ?1, updated_at = datetime('now') WHERE id = ?2",
+                "UPDATE todos
+                 SET done = ?1,
+                     deadline_notified_for = CASE WHEN ?1 = 0 THEN NULL ELSE deadline_notified_for END,
+                     updated_at = datetime('now')
+                 WHERE id = ?2",
                 params![if done { 1 } else { 0 }, id],
             )
             .map_err(|e| e.to_string())?;

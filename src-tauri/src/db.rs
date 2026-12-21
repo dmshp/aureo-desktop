@@ -77,10 +77,22 @@ ALTER TABLE notes ADD COLUMN title TEXT;
 ALTER TABLE notes ADD COLUMN note_date TEXT;
 "#;
 
+const MIGRATION_V4: &str = r#"
+ALTER TABLE todos ADD COLUMN deadline_notified_for TEXT;
+"#;
+
+const MIGRATION_V5: &str = r#"
+ALTER TABLE music_history ADD COLUMN listened_ms INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE music_history ADD COLUMN duration_ms INTEGER;
+UPDATE music_history SET listened_ms = 180000 WHERE listened_ms = 0;
+"#;
+
 const MIGRATIONS: &[(i64, &str)] = &[
     (1, INITIAL_SCHEMA),
     (2, MIGRATION_V2),
     (3, MIGRATION_V3),
+    (4, MIGRATION_V4),
+    (5, MIGRATION_V5),
 ];
 
 pub fn init(app: &tauri::AppHandle) -> Result<Connection, Box<dyn std::error::Error>> {

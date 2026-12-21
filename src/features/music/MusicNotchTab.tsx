@@ -1,5 +1,5 @@
-import { useEffect, useMemo } from "react";
-import { Play, Pause, SkipBack, SkipForward, Music2 } from "lucide-react";
+import { useEffect, useMemo, useRef } from "react";
+import { Play, Pause, SkipBack, SkipForward, Music2, AlignLeft } from "lucide-react";
 import { useMediaStore } from "../../stores/mediaStore";
 import { useSettingsStore } from "../../stores/settingsStore";
 import { computePositionMs, formatTrackTime } from "../../lib/media";
@@ -7,6 +7,12 @@ import { computePositionMs, formatTrackTime } from "../../lib/media";
 export default function MusicNotchTab() {
   const { state, lyrics, nowMs, control, fetchLyricsForCurrent } = useMediaStore();
   const isLight = useSettingsStore((s) => s.settings.theme === "light");
+  const lyricsMode = useSettingsStore((s) => s.settings.notch_lyrics_mode);
+  const lyricsOffsetMs = useSettingsStore((s) => s.settings.lyrics_offset_ms);
+  const setSetting = useSettingsStore((s) => s.set);
+
+  const activeLineRef = useRef<HTMLDivElement | null>(null);
+  const lyricsContainerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (state?.available && state.title) {
@@ -18,18 +24,35 @@ export default function MusicNotchTab() {
   const duration = state?.duration_ms ?? 0;
   const pct = duration > 0 ? Math.min(100, (position / duration) * 100) : 0;
 
-  const activeLine = useMemo(() => {
-    if (!lyrics?.lines?.length) return null;
-    let current = null;
-    for (const line of lyrics.lines) {
-      if (line.time_ms <= position) current = line;
+  const activeIndex = useMemo(() => {
+    if (!lyrics?.lines?.length) return -1;
+    const pos = position + lyricsOffsetMs;
+    let idx = -1;
+    for (let i = 0; i < lyrics.lines.length; i++) {
+      if (lyrics.lines[i].time_ms <= pos) idx = i;
       else break;
     }
-    if (!current && lyrics.lines.length > 0) {
-      return lyrics.lines[0];
-    }
-    return current;
-  }, [lyrics, position]);
+    return idx;
+  }, [lyrics, position, lyricsOffsetMs]);
+
+  // Scroll hanya di dalam kontainer lirik, bukan window utama
+  useEffect(() => {
+    const container = lyricsContainerRef.current;
+    const activeEl = activeLineRef.current;
+    if (!container || !activeEl) return;
+
+    const cRect = container.getBoundingClientRect();
+    const eRect = activeEl.getBoundingClientRect();
+
+    const relativeTop = eRect.top - cRect.top + container.scrollTop;
+    const target =
+      relativeTop - container.clientHeight / 2 + activeEl.clientHeight / 2;
+
+    container.scrollTo({
+      top: Math.max(0, target),
+      behavior: "smooth",
+    });
+  }, [activeIndex]);
 
   const borderColor = isLight ? "rgba(0,0,0,0.12)" : "rgba(255,255,255,0.12)";
   const mutedBg = isLight ? "rgba(0,0,0,0.05)" : "rgba(255,255,255,0.07)";
@@ -47,17 +70,16 @@ export default function MusicNotchTab() {
   }
 
   return (
-    <div className="h-full flex flex-col justify-between gap-2 min-h-0">
-      {/* Top: track info + controls */}
-      <div className="flex items-center gap-2.5 min-w-0">
+    <div className="h-full flex flex-col gap-2 min-h-0">
+      <div className="flex items-center gap-2.5 min-w-0 shrink-0">
         <div
           style={{ backgroundColor: mutedBg, borderColor }}
-          className="w-10 h-10 rounded-lg overflow-hidden border flex items-center justify-center shrink-0"
+          className="w-9 h-9 rounded-lg overflow-hidden border flex items-center justify-center shrink-0"
         >
           {state.album_art ? (
             <img src={state.album_art} alt="" className="w-full h-full object-cover" />
           ) : (
-            <Music2 size={16} className="opacity-50" />
+            <Music2 size={15} className="opacity-50" />
           )}
         </div>
 
@@ -93,11 +115,26 @@ export default function MusicNotchTab() {
           >
             <SkipForward size={13} />
           </button>
+          <button
+            onClick={() => setSetting("notch_lyrics_mode", !lyricsMode)}
+            style={{
+              backgroundColor: lyricsMode ? "var(--color-accent)" : mutedBg,
+              borderColor,
+              color: lyricsMode ? "#ffffff" : undefined,
+            }}
+            className="p-1.5 rounded-md border opacity-90 hover:opacity-100 ml-0.5"
+            title={
+              lyricsMode
+                ? "Matikan lirik di compact bar"
+                : "Tampilkan lirik + cover di compact bar"
+            }
+          >
+            <AlignLeft size={13} />
+          </button>
         </div>
       </div>
 
-      {/* Progress bar */}
-      <div>
+      <div className="shrink-0">
         <div
           style={{ backgroundColor: mutedBg }}
           className="h-1 w-full rounded-full overflow-hidden"
@@ -113,17 +150,27 @@ export default function MusicNotchTab() {
         </div>
       </div>
 
-      {/* Active lyric line */}
+      {/* Kontainer lirik yang di-scroll secara internal */}
       <div
-        style={{ backgroundColor: mutedBg, borderColor }}
-        className="rounded-lg border px-2.5 py-1.5 min-h-[34px] flex items-center justify-center text-center"
+        ref={lyricsContainerRef}
+        className="flex-1 min-h-0 overflow-y-auto pr-1 space-y-1.5"
       >
-        {activeLine ? (
-          <p className="text-[11px] font-medium truncate w-full">{activeLine.text}</p>
+        {lyrics?.found && lyrics.lines.length > 0 ? (
+          lyrics.lines.map((line, i) => (
+            <div
+              key={`${i}-${line.time_ms}`}
+              ref={i === activeIndex ? activeLineRef : undefined}
+              className={`text-[12px] leading-snug transition-colors ${
+                i === activeIndex ? "opacity-100 font-semibold" : "opacity-50"
+              }`}
+            >
+              {line.text}
+            </div>
+          ))
         ) : (
-          <p className="text-[10px] opacity-50 truncate w-full">
-            {lyrics?.found ? "Menunggu lirik…" : "Lirik tidak tersedia"}
-          </p>
+          <div className="h-full flex items-center justify-center text-center">
+            <p className="text-[10px] opacity-50">Lirik tidak tersedia</p>
+          </div>
         )}
       </div>
     </div>

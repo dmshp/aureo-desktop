@@ -3,6 +3,45 @@
 
 ```markdown
 # Changelog
+## v0.1.2 — Dynamic Notch Music Experience & Listening Dashboard
+
+### Perubahan Dynamic Notch
+- Compact bar default kini bersih: hanya `Aureo` di kiri dan jam di kanan. Saat musik diputar, bagian tengah menampilkan animasi equalizer.
+- Mode lirik di compact bar (toggle di tab Music Notch):
+  - Pill melebar (default 420, dapat diatur di Settings).
+  - Menampilkan cover album + baris lirik aktif di tengah (fallback ke `Judul — Artis` bila lirik belum tersedia).
+  - Nama aplikasi dan jam disembunyikan saat mode lirik aktif dan ada media.
+- Tab Music pada expanded Notch selalu menampilkan lirik penuh yang dapat di-scroll dengan highlight baris aktif dan auto-scroll internal; tinggi panel Music dapat diatur (default 340).
+- Toggle lirik hanya memengaruhi compact bar; tampilan expanded Music tidak lagi berubah berdasarkan toggle.
+- Auto-scroll lirik diperbaiki: hanya menggulir kontainer lirik (MainWindow maupun Notch), tidak lagi melompatkan window.
+
+### Music & Dashboard
+- Fitur "Tampilkan lirik lebih awal" di Settings (Off / 0.3 s / 0.6 s / 1 s) diterapkan di MainWindow, tab Music Notch, dan compact bar.
+- Riwayat Lagu digantikan Listening Dashboard:
+  - Total mendengarkan (menit/jam), total diputar, jumlah lagu berbeda, dan Top 3 Lagu.
+  - Rentang: Hari ini, Minggu ini, Bulan ini, dan Custom periode.
+  - Top 3 Lagu menampilkan total waktu mendengarkan per lagu (tanpa jumlah pemutaran).
+- Pelacakan durasi mendengarkan nyata (`listened_ms`) melalui migrasi database v5 dan worker SMTC; data lama di-backfill agar dashboard tidak kosong.
+
+### Settings
+- Tambahan pengaturan: Lebar compact (mode lirik) dan Tinggi expanded (tab Music).
+
+## v0.1.1 — Stabilitas & Data Safety
+
+### Perbaikan
+- Error Boundary di MainWindow, per tab, dan Dynamic Notch — tidak ada lagi layar putih total saat terjadi error render; tersedia tombol Reload UI dan Salin error.
+- Aksi pengguna yang gagal (to-do, catatan, shelf, timer, media, settings) kini menampilkan toast error yang jelas, bukan hanya `console.error`.
+- Reminder to-do: status pemberitahuan disimpan di SQLite (migrasi v4) sehingga deadline yang sama tidak memicu notifikasi berulang setelah aplikasi restart.
+- Backup database memakai nama human-readable: `aureo-backup-YYYYMMDD-HHMMSS.db`.
+- Restore database dari daftar backup di Settings: validasi file SQLite, backup otomatis sebelum restore (`aureo-pre-restore-*.db`), lalu reload UI + Notch.
+- Toggle "Mulai saat Windows menyala" disinkronkan dengan status autostart Windows yang sebenarnya saat Settings dibuka.
+- Validasi global hotkey: format invalid atau konflik ditolak dengan pesan jelas, hotkey lama tetap aktif, dan input memakai tombol "Terapkan".
+- Polish Dynamic Notch: konten tab expanded dapat di-scroll rapi saat daftar panjang atau tinggi expanded diperkecil.
+- Cleanup warning Rust (`bool_or` tidak terpakai) dan memastikan event `focus-completed` kembali terkirim untuk toast, beep, dan auto-expand Notch.
+
+### Teknis
+- Migrasi database v4: kolom `todos.deadline_notified_for`.
+- `windows 0.58` fitur `Win32_Foundation` dan `Win32_System_SystemInformation` untuk timestamp lokal backup.
 
 ## v0.1.0 — Rilis Pertama
 

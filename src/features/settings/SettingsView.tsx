@@ -345,8 +345,67 @@ export default function SettingsView() {
             {settings.notch_opacity.toFixed(2)}
           </span>
         </Row>
-      </section>
 
+                <Row
+          label="Lebar compact (mode lirik)"
+          hint="Lebar pill Notch saat mode lirik aktif di compact bar"
+        >
+          <NumberInput
+            value={settings.notch_compact_lyrics_width}
+            min={320}
+            max={560}
+            suffix="w"
+            onChange={(v) => set("notch_compact_lyrics_width", v)}
+          />
+        </Row>
+
+        <Row
+          label="Tinggi expanded (tab Music)"
+          hint="Tinggi panel saat tab Music menampilkan lirik penuh"
+        >
+          <NumberInput
+            value={settings.notch_lyrics_height}
+            min={240}
+            max={560}
+            suffix="h"
+            onChange={(v) => set("notch_lyrics_height", v)}
+          />
+        </Row>
+      </section>
+            <section className="mt-4 rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-bg-secondary)] px-5">
+        <h3 className="text-xs uppercase tracking-wider text-[var(--color-text-tertiary)] pt-4 pb-2">
+          Music & Lyrics
+        </h3>
+
+        <div className="py-3">
+          <p className="text-sm font-medium">Tampilkan lirik lebih awal</p>
+          <p className="text-xs text-[var(--color-text-tertiary)] mt-0.5">
+            Membantu saat lirik terasa agak terlambat dari musiknya
+          </p>
+
+          <div className="mt-3 flex rounded-[var(--radius-md)] border border-[var(--color-border)] overflow-hidden">
+            {[
+              { value: 0, label: "Off" },
+              { value: 300, label: "0.3 s" },
+              { value: 600, label: "0.6 s" },
+              { value: 1000, label: "1 s" },
+            ].map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => set("lyrics_offset_ms", opt.value)}
+                className={`flex-1 px-3 py-1.5 text-xs transition-colors ${
+                  settings.lyrics_offset_ms === opt.value
+                    ? "bg-[var(--color-accent)] text-white"
+                    : "bg-transparent text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-hover)]"
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
       <section className="mt-4 rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-bg-secondary)] px-5">
         <h3 className="text-xs uppercase tracking-wider text-[var(--color-text-tertiary)] pt-4 pb-2">
           Windows Integration

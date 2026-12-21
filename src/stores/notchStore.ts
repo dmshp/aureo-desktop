@@ -23,7 +23,12 @@ export const useNotchStore = create<NotchState>((set, get) => ({
     if (get().expanded === expanded) return;
     set({ expanded });
     try {
-      await invoke("notch_set_expanded", { expanded });
+      const settings = useSettingsStore.getState().settings;
+      await invoke("notch_set_expanded", {
+        expanded,
+        compactLyrics: settings.notch_lyrics_mode,
+        activeTab: get().activeTab,
+      });
     } catch (e) {
       console.error("notch_set_expanded failed:", e);
     }
@@ -35,7 +40,17 @@ export const useNotchStore = create<NotchState>((set, get) => ({
     }
   },
 
-  setActiveTab: (tab) => set({ activeTab: tab }),
+  setActiveTab: (tab) => {
+    set({ activeTab: tab });
+    if (get().expanded) {
+      const settings = useSettingsStore.getState().settings;
+      invoke("notch_set_expanded", {
+        expanded: true,
+        compactLyrics: settings.notch_lyrics_mode,
+        activeTab: tab,
+      }).catch(() => {});
+    }
+  },
 
   togglePinned: async () => {
     const current = useSettingsStore.getState().settings.notch_pinned;

@@ -21,6 +21,21 @@ export interface MusicHistoryItem {
   played_at: string;
 }
 
+export interface MusicDashboardTopSong {
+  title: string;
+  artist: string | null;
+  album: string | null;
+  play_count: number;
+  total_ms: number;
+}
+
+export interface MusicDashboard {
+  total_ms: number;
+  total_plays: number;
+  unique_songs: number;
+  top_songs: MusicDashboardTopSong[];
+}
+
 export interface LyricLine {
   time_ms: number;
   text: string;
@@ -72,3 +87,14 @@ export function formatTrackTime(ms: number): string {
   const s = totalSec % 60;
   return `${m}:${String(s).padStart(2, "0")}`;
 }
+
+export const musicDashboardGet = (input: {
+  range: "today" | "week" | "month" | "custom";
+  from?: string | null;
+  to?: string | null;
+}) =>
+  invoke<MusicDashboard>("music_dashboard_get", {
+    range: input.range,
+    from: input.from ?? null,
+    to: input.to ?? null,
+  });

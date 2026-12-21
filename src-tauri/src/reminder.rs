@@ -1,21 +1,19 @@
-use rusqlite::Connection;
+use rusqlite::{params, Connection};
 use serde::Serialize;
-use std::collections::HashSet;
 use std::sync::Mutex;
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_notification::NotificationExt;
-
-#[derive(Default)]
-pub struct ReminderState {
-    pub notified: Mutex<HashSet<String>>,
-}
 
 #[derive(Clone, Serialize)]
 pub struct DueTodoPayload {
     pub id: i64,
     pub title: String,
     pub deadline: String,
+}
+
+fn format_deadline_for_display(dl: &str) -> String {
+    dl.replace('T', " ").trim().to_string()
 }
 
 pub fn spawn_worker(app: AppHandle) {
@@ -26,7 +24,7 @@ pub fn spawn_worker(app: AppHandle) {
 }
 
 fn check_due_todos(app: &AppHandle) {
-    let due_items: Vec<(i64, String, String)> = {
+    let (due_items, notifications_enabled) = {
         let db = match app.try_state::<Mutex<Connection>>() {
             Some(d) => d,
             None => return,
@@ -36,12 +34,19 @@ fn check_due_todos(app: &AppHandle) {
             Err(_) => return,
         };
 
+        let notifications_enabled = crate::settings::get(&conn, "notifications_enabled")
+            .ok()
+            .flatten()
+            .map(|v| v != "false" && v != "0")
+            .unwrap_or(true);
+
         let mut stmt = match conn.prepare(
             "SELECT id, title, deadline
              FROM todos
              WHERE done = 0
                AND deadline IS NOT NULL
                AND deadline != ''
+               AND COALESCE(deadline_notified_for, '') != deadline
                AND datetime(deadline) <= datetime('now', 'localtime')
                AND datetime(deadline) >= datetime('now', 'localtime', '-24 hours')",
         ) {
@@ -57,50 +62,36 @@ fn check_due_todos(app: &AppHandle) {
             ))
         });
 
-        let mut list = Vec::new();
+        let mut list: Vec<(i64, String, String)> = Vec::new();
         if let Ok(iter) = rows {
             for item in iter.flatten() {
                 list.push(item);
             }
         }
-        list
+
+        for (id, _title, deadline) in &list {
+            let _ = conn.execute(
+                "UPDATE todos SET deadline_notified_for = ?1 WHERE id = ?2",
+                params![deadline, id],
+            );
+        }
+
+        (list, notifications_enabled)
     };
 
     if due_items.is_empty() {
         return;
     }
 
-    let notifications_enabled = {
-        let db = app.try_state::<Mutex<Connection>>();
-        db.and_then(|d| d.lock().ok().map(|c| {
-            crate::settings::get(&c, "notifications_enabled")
-                .ok()
-                .flatten()
-                .map(|v| v != "false" && v != "0")
-                .unwrap_or(true)
-        }))
-        .unwrap_or(true)
-    };
-
-    let reminder_state = app.try_state::<ReminderState>();
-
     for (id, title, deadline) in due_items {
-        let key = format!("{}|{}", id, deadline);
-        if let Some(state) = &reminder_state {
-            if let Ok(mut notified) = state.notified.lock() {
-                if notified.contains(&key) {
-                    continue;
-                }
-                notified.insert(key);
-            }
-        }
+        let display_deadline = format_deadline_for_display(&deadline);
 
         let _ = app.emit(
             "todo-deadline-due",
             DueTodoPayload {
                 id,
                 title: title.clone(),
-                deadline: deadline.clone(),
+                deadline: display_deadline.clone(),
             },
         );
 
@@ -109,7 +100,7 @@ fn check_due_todos(app: &AppHandle) {
                 .notification()
                 .builder()
                 .title("To-do jatuh tempo")
-                .body(format!("{} — {}", title, deadline))
+                .body(format!("{} — {}", title, display_deadline))
                 .show();
         }
     }

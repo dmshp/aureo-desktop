@@ -6,3 +6,48 @@
 npm run typecheck   # TypeScript, 0 error
 npm run test:rust   # cargo test: parser LRC, versi, migrasi DB, durasi focus
 npm run build       # build frontend production
+
+## Manual QA — v0.1.1 Tambahan
+
+### Error Boundary & Toast Error
+- [ ] Error render di satu tab menampilkan kartu "Terjadi kesalahan tampilan" dengan tombol Reload UI, bukan layar putih.
+- [ ] Aksi yang gagal (misal buka Shelf item yang file-nya sudah dihapus) menampilkan toast error yang jelas.
+
+### Database Backup & Restore
+- [ ] Nama file backup berformat `aureo-backup-YYYYMMDD-HHMMSS.db`.
+- [ ] Restore dari daftar backup mengembalikan data ke kondisi backup dan memuat ulang Main + Notch.
+- [ ] Sebelum restore, terbentuk file `aureo-pre-restore-*.db`.
+- [ ] File `.db` palsu/rusak di folder backup ditolak dengan pesan jelas.
+- [ ] Notch tidak crash setelah restore.
+
+### Windows Integration
+- [ ] Toggle startup saat Settings dibuka mengikuti status asli Task Manager (Startup Apps).
+- [ ] Hotkey invalid ditolak dengan toast, hotkey lama tetap berfungsi.
+- [ ] Hotkey valid baru (misal `Ctrl+Alt+N`) berhasil didaftarkan dan toggle Notch dari background.
+
+### Reminder Persistence
+- [ ] To-do dengan deadline lewat memicu toast + notifikasi Windows sekali.
+- [ ] Restart aplikasi: deadline yang sama tidak memicu notifikasi lagi.
+- [ ] Ubah deadline ke waktu lain yang sudah lewat → muncul notifikasi lagi satu kali.
+- [ ] Hapus centang pada to-do yang overdue → reminder bisa terpicu lagi saat sudah lewat.
+
+## Manual QA — v0.1.2 Tambahan
+
+### Compact Bar & Mode Lirik
+- [ ] Default compact bar hanya menampilkan `Aureo` dan jam; saat musik diputar muncul animasi equalizer di tengah.
+- [ ] Toggle mode lirik di tab Music Notch: pill melebar, menampilkan cover + baris lirik aktif (fallback `Judul — Artis`).
+- [ ] Saat mode lirik aktif dan ada media, nama `Aureo` dan jam tidak tampil di compact bar.
+- [ ] Mode lirik aktif tanpa media (lagu berhenti) kembali ke compact bar biasa.
+- [ ] Lebar compact mode lirik dan tinggi expanded Music dapat diubah dari Settings tanpa restart.
+
+### Lirik & Auto-scroll
+- [ ] Tab Music expanded menampilkan daftar lirik penuh, dapat di-scroll, baris aktif ter-highlight dan otomatis di tengah kontainer.
+- [ ] Pergantian lirik tidak menggulir/ melompatkan window utama maupun panel Notch.
+- [ ] Setting "Tampilkan lirik lebih awal" (0.3/0.6/1 s) mempercepat highlight baris aktif sesuai pilihan.
+
+### Listening Dashboard
+- [ ] Riwayat Lagu sudah tidak ada; digantikan Listening Dashboard.
+- [ ] Total mendengarkan, total diputar, dan lagu berbeda tampil sesuai periode.
+- [ ] Range Hari ini / Minggu ini / Bulan ini / Custom mengubah data sesuai rentang.
+- [ ] Top 3 Lagu menampilkan total menit mendengarkan, tanpa angka `x` pemutaran.
+- [ ] Data dashboard tetap tersimpan setelah restart aplikasi.
