@@ -32,3 +32,6 @@ export const shelfUpdate = (id: number, label: string, groupName?: string | null
   });
 export const shelfRemove = (id: number) => invoke<void>("shelf_remove", { id });
 export const shelfOpen = (id: number) => invoke<void>("shelf_open", { id });
+
+export const shelfStartDrag = (paths: string[]) =>
+  invoke<void>("shelf_start_drag", { paths });

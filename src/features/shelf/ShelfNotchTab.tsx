@@ -1,33 +1,45 @@
-import { useEffect } from "react";
-// import { getCurrentWebview } from "@tauri-apps/api/webview";
+import { useRef } from "react";
 import { FolderOpen, Plus, ExternalLink, Trash2 } from "lucide-react";
 import { useShelfStore } from "../../stores/shelfStore";
 import { useSettingsStore } from "../../stores/settingsStore";
-import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
+import { shelfStartDrag, type ShelfItem } from "../../lib/shelf";
+import { reportError } from "../../lib/errors";
 
 export default function ShelfNotchTab() {
-  const { items, addPaths, pickFiles, remove, open } = useShelfStore();
+  const { items, pickFiles, remove, open } = useShelfStore();
   const isLight = useSettingsStore((s) => s.settings.theme === "light");
+  const dragStateRef = useRef<{ x: number; y: number; started: boolean } | null>(null);
 
-  useEffect(() => {
-    let unlisten: (() => void) | null = null;
-    getCurrentWebviewWindow()
-  .onDragDropEvent((event) => {
-    if (event.payload.type === "drop") {
-      const paths = event.payload.paths ?? [];
-      if (paths.length > 0) {
-        addPaths(paths, null).catch(() => {});
+  const handleItemPointerDown = (e: React.PointerEvent, item: ShelfItem) => {
+    if (e.button !== 0) return;
+    const target = e.target as HTMLElement;
+    if (target.closest("button") || target.closest("input")) return;
+
+    dragStateRef.current = { x: e.clientX, y: e.clientY, started: false };
+
+    const onMove = (ev: PointerEvent) => {
+      const st = dragStateRef.current;
+      if (!st || st.started) return;
+      if (Math.hypot(ev.clientX - st.x, ev.clientY - st.y) > 5) {
+        st.started = true;
+        shelfStartDrag([item.path]).catch((err) =>
+          reportError("Gagal memulai drag", err)
+        );
+        cleanup();
       }
-    }
-  })
-  .then((fn) => {
-    unlisten = fn;
-  })
-  .catch((e) => console.error("notch drag-drop listener failed:", e));
-    return () => {
-      if (unlisten) unlisten();
     };
-  }, [addPaths]);
+
+    const onUp = () => cleanup();
+
+    const cleanup = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      dragStateRef.current = null;
+    };
+
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+  };
 
   const borderColor = isLight ? "rgba(0,0,0,0.12)" : "rgba(255,255,255,0.12)";
   const mutedBg = isLight ? "rgba(0,0,0,0.05)" : "rgba(255,255,255,0.07)";
@@ -52,15 +64,18 @@ export default function ShelfNotchTab() {
           <div className="h-full flex flex-col items-center justify-center text-center opacity-55 py-2">
             <FolderOpen size={18} className="mb-1" />
             <p className="text-[11px]">Shelf kosong</p>
-            <p className="text-[10px] opacity-75">Drop file ke sini atau klik Tambah</p>
+            <p className="text-[10px] opacity-75">
+              Drop file ke sini atau klik Tambah
+            </p>
           </div>
         )}
 
         {items.slice(0, 6).map((item) => (
           <div
             key={item.id}
+            onPointerDown={(e) => handleItemPointerDown(e, item)}
             style={{ backgroundColor: mutedBg, borderColor }}
-            className="flex items-center gap-2 px-2 py-1.5 rounded-md border"
+            className="flex items-center gap-2 px-2 py-1.5 rounded-md border cursor-grab active:cursor-grabbing select-none"
           >
             <FolderOpen size={12} className="opacity-65 shrink-0" />
             <button

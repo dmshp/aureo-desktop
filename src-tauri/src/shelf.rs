@@ -2,8 +2,9 @@ use rusqlite::{params, Connection};
 use serde::Serialize;
 use std::path::Path;
 use std::sync::Mutex;
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, State, WebviewWindow};
 use tauri_plugin_opener::OpenerExt;
+use drag::{DragItem, Image, Options};
 
 #[derive(Clone, Serialize)]
 pub struct ShelfItem {
@@ -227,4 +228,40 @@ pub fn shelf_open(
     app.opener()
         .open_path(&path, None::<&str>)
         .map_err(|e| format!("Gagal membuka file: {e}"))
+}
+
+#[tauri::command]
+pub fn shelf_start_drag(window: WebviewWindow, paths: Vec<String>) -> Result<(), String> {
+    let path_bufs: Vec<std::path::PathBuf> = paths
+        .into_iter()
+        .map(|p| p.trim().to_string())
+        .filter(|p| !p.is_empty())
+        .map(std::path::PathBuf::from)
+        .collect();
+
+    if path_bufs.is_empty() {
+        return Ok(());
+    }
+
+    for p in &path_bufs {
+        if !p.exists() {
+            return Err(format!("File/folder tidak ditemukan: {}", p.display()));
+        }
+    }
+
+    // Ikon pratinjau drag: pakai ikon aplikasi yang sudah ada
+    let preview = Image::Raw(include_bytes!("../icons/32x32.png").to_vec());
+
+    drag::start_drag(
+        &window,
+        DragItem::Files(path_bufs),
+        preview,
+        |result, cursor| {
+            println!("[aureo] drag selesai: {:?}, kursor: {:?}", result, cursor);
+        },
+        Options::default(),
+    )
+    .map_err(|e| format!("Drag gagal: {e}"))?;
+
+    Ok(())
 }

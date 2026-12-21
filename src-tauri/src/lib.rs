@@ -199,6 +199,7 @@ pub fn run() {
             shelf::shelf_update,
             shelf::shelf_remove,
             shelf::shelf_open,
+            shelf::shelf_start_drag,
             notes::notes_list,
             notes::notes_list,
             notes::notes_create,

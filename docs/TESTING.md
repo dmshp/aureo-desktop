@@ -71,3 +71,14 @@ npm run build       # build frontend production
 - [ ] Tombol hapus backup di Settings menghapus file dari daftar dan folder (dengan konfirmasi).
 - [ ] Listening Dashboard → Custom: isi `Dari` > `Sampai` → muncul indikator "Tanggal ditukar otomatis" dan data tetap tampil benar.
 - [ ] Putar lagu lalu tutup aplikasi via tray *Keluar* → buka lagi, total mendengarkan tetap bertambah sesuai waktu dengar.
+
+## Manual QA — v0.1.4 Tambahan
+
+### Drag & Drop Shelf
+- [ ] Tarik file dari Explorer ke pill Notch → Notch otomatis expand, pindah ke tab Shelf, file masuk ke Shelf.
+- [ ] Border Notch menyala saat drag berada di atas pill dan kembali normal setelah drop/leave.
+- [ ] Di MainWindow tab Shelf, drag satu item ke browser/WhatsApp/Explorer → file ter-drop sebagai file nyata.
+- [ ] `Ctrl+Click` beberapa item (terlihat highlight), lalu drag salah satu → semua item terpilih ikut ter-drag.
+- [ ] Klik biasa pada item memilih single; tombol Buka/Edit/Hapus tetap berfungsi.
+- [ ] Di Notch expanded tab Shelf, drag satu item keluar ke browser/Explorer → bekerja.
+- [ ] Restart aplikasi → item Shelf dan grup tetap tersimpan.

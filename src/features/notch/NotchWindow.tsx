@@ -22,6 +22,8 @@ import TodoNotchTab from "../todo/TodoNotchTab";
 import MusicNotchTab from "../music/MusicNotchTab";
 import ShelfNotchTab from "../shelf/ShelfNotchTab";
 import ToastHost from "../../components/ToastHost";
+import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
+import { useShelfStore } from "../../stores/shelfStore";
 
 const TABS: { id: NotchTab; label: string; icon: React.ComponentType<{ size?: number }> }[] = [
   { id: "music", label: "Music", icon: Music },
@@ -81,6 +83,7 @@ export default function NotchWindow() {
   const mediaLyrics = useMediaStore((s) => s.lyrics);
   const now = useClock();
   const hoverTimer = useRef<number | null>(null);
+  const [isDragOver, setIsDragOver] = useState(false);
 
   const focusRemaining = computeRemainingMs(focusState, focusNowMs);
   const focusRunning = focusState?.status === "running";
@@ -226,6 +229,41 @@ export default function NotchWindow() {
     };
   }, []);
 
+    // Drag file dari Explorer ke atas pill Notch → expand & buka tab Shelf
+  useEffect(() => {
+    let unlisten: (() => void) | null = null;
+
+    getCurrentWebviewWindow()
+      .onDragDropEvent((event) => {
+        const p = event.payload;
+        if (p.type === "enter" || p.type === "over") {
+          setIsDragOver(true);
+          const st = useNotchStore.getState();
+          if (!st.expanded) void st.setExpanded(true);
+          if (st.activeTab !== "shelf") st.setActiveTab("shelf");
+        } else if (p.type === "leave") {
+          setIsDragOver(false);
+        } else if (p.type === "drop") {
+          setIsDragOver(false);
+          const paths = p.paths ?? [];
+          if (paths.length > 0) {
+            void useShelfStore.getState().addPaths(paths, null);
+          }
+          const st = useNotchStore.getState();
+          if (!st.expanded) void st.setExpanded(true);
+          if (st.activeTab !== "shelf") st.setActiveTab("shelf");
+        }
+      })
+      .then((fn) => {
+        unlisten = fn;
+      })
+      .catch(() => {});
+
+    return () => {
+      if (unlisten) unlisten();
+    };
+  }, []);
+
   const compactLyricText = useMemo(() => {
     if (!mediaState?.available || !mediaState.is_playing) return null;
     const lines = mediaLyrics?.lines ?? [];
@@ -298,7 +336,7 @@ export default function NotchWindow() {
       <div
         style={{
           backgroundColor: notchBg,
-          borderColor: notchBorder,
+          borderColor: isDragOver ? "var(--color-accent)" : notchBorder,
           color: notchText,
         }}
         className={`w-full h-full backdrop-blur-xl border shadow-[var(--shadow-notch)] flex flex-col overflow-hidden transition-[border-radius] duration-200 ${

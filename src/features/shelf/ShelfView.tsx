@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-// import { getCurrentWebview } from "@tauri-apps/api/webview";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import {
   FolderOpen,
   Plus,
@@ -12,11 +12,12 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { useShelfStore } from "../../stores/shelfStore";
-import type { ShelfItem } from "../../lib/shelf";
-import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
+import { shelfStartDrag, type ShelfItem } from "../../lib/shelf";
+import { reportError } from "../../lib/errors";
 
 export default function ShelfView() {
-  const { items, addPaths, pickFiles, pickFolder, update, remove, open } = useShelfStore();
+  const { items, addPaths, pickFiles, pickFolder, update, remove, open } =
+    useShelfStore();
   const [groupInput, setGroupInput] = useState("");
   const [activeGroup, setActiveGroup] = useState<string>("");
   const [dragOver, setDragOver] = useState(false);
@@ -26,35 +27,113 @@ export default function ShelfView() {
   const [editLabel, setEditLabel] = useState("");
   const [editGroup, setEditGroup] = useState("");
 
-  // Drag-and-drop dari Windows Explorer
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+  const dragStateRef = useRef<{
+    id: number;
+    x: number;
+    y: number;
+    started: boolean;
+  } | null>(null);
+
+  // Incoming drag-drop dari Explorer ke MainWindow
   useEffect(() => {
     let unlisten: (() => void) | null = null;
 
-  getCurrentWebviewWindow()
-  .onDragDropEvent((event) => {
-    if (event.payload.type === "enter" || event.payload.type === "over") {
-      setDragOver(true);
-    } else if (event.payload.type === "leave") {
-      setDragOver(false);
-    } else if (event.payload.type === "drop") {
-      setDragOver(false);
-      const paths = event.payload.paths ?? [];
-      if (paths.length > 0) {
-        addPaths(paths, groupInput || null).catch((e) => {
-          setErrorMsg(`Gagal menambahkan file: ${String(e)}`);
-        });
-      }
-    }
-  })
-  .then((fn) => {
-    unlisten = fn;
-  })
-  .catch((e) => console.error("drag-drop listener failed:", e));
+    getCurrentWebviewWindow()
+      .onDragDropEvent((event) => {
+        if (event.payload.type === "enter" || event.payload.type === "over") {
+          setDragOver(true);
+        } else if (event.payload.type === "leave") {
+          setDragOver(false);
+        } else if (event.payload.type === "drop") {
+          setDragOver(false);
+          const paths = event.payload.paths ?? [];
+          if (paths.length > 0) {
+            addPaths(paths, groupInput || null).catch((e) => {
+              reportError("Gagal menambahkan file", e);
+            });
+          }
+        }
+      })
+      .then((fn) => {
+        unlisten = fn;
+      })
+      .catch(() => {});
 
     return () => {
       if (unlisten) unlisten();
     };
   }, [groupInput, addPaths]);
+
+  const toggleSelect = (id: number, additive: boolean) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (additive) {
+        if (next.has(id)) next.delete(id);
+        else next.add(id);
+      } else {
+        if (next.size === 1 && next.has(id)) next.clear();
+        else {
+          next.clear();
+          next.add(id);
+        }
+      }
+      return next;
+    });
+  };
+
+  const handleItemPointerDown = (e: React.PointerEvent, item: ShelfItem) => {
+    if (e.button !== 0) return;
+    const target = e.target as HTMLElement;
+    if (
+      target.closest("button") ||
+      target.closest("input") ||
+      target.closest("a")
+    ) {
+      return;
+    }
+
+    dragStateRef.current = {
+      id: item.id,
+      x: e.clientX,
+      y: e.clientY,
+      started: false,
+    };
+
+    const onMove = (ev: PointerEvent) => {
+      const st = dragStateRef.current;
+      if (!st || st.started) return;
+      if (Math.hypot(ev.clientX - st.x, ev.clientY - st.y) > 5) {
+        st.started = true;
+        const paths =
+          selectedIds.has(item.id) && selectedIds.size > 0
+            ? items.filter((i) => selectedIds.has(i.id)).map((i) => i.path)
+            : [item.path];
+
+        shelfStartDrag(paths).catch((err) =>
+          reportError("Gagal memulai drag", err)
+        );
+        cleanup();
+      }
+    };
+
+    const onUp = () => {
+      const st = dragStateRef.current;
+      if (st && !st.started) {
+        toggleSelect(item.id, e.ctrlKey || e.metaKey || e.shiftKey);
+      }
+      cleanup();
+    };
+
+    const cleanup = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      dragStateRef.current = null;
+    };
+
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+  };
 
   const groups = useMemo(() => {
     const set = new Set<string>();
@@ -109,7 +188,7 @@ export default function ShelfView() {
         <div>
           <h2 className="text-2xl font-semibold tracking-tight">Shelf</h2>
           <p className="text-sm text-[var(--color-text-secondary)] mt-1">
-            Simpan file dan shortcut penting. Drag-and-drop dari Explorer atau pilih file di bawah.
+            Simpan file dan shortcut penting. Drag-and-drop dari Explorer, atau drag item ke aplikasi lain untuk menyalin file.
           </p>
         </div>
 
@@ -219,10 +298,16 @@ export default function ShelfView() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
               {groupItems.map((item) => {
                 const isEditing = editingId === item.id;
+                const selected = selectedIds.has(item.id);
                 return (
                   <div
                     key={item.id}
-                    className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-bg-secondary)] px-3.5 py-3 flex items-start gap-3"
+                    onPointerDown={(e) => handleItemPointerDown(e, item)}
+                    className={`rounded-[var(--radius-lg)] border px-3.5 py-3 flex items-start gap-3 select-none cursor-grab active:cursor-grabbing transition-colors ${
+                      selected
+                        ? "border-[var(--color-accent)] bg-[var(--color-accent)]/5"
+                        : "border-[var(--color-border)] bg-[var(--color-bg-secondary)]"
+                    }`}
                   >
                     <div className="w-9 h-9 rounded-[var(--radius-md)] bg-[var(--color-bg-tertiary)] flex items-center justify-center shrink-0 mt-0.5">
                       {item.is_dir ? (
@@ -274,7 +359,10 @@ export default function ShelfView() {
                               </span>
                             )}
                           </div>
-                          <p className="text-[11px] text-[var(--color-text-tertiary)] truncate mt-0.5 font-mono" title={item.path}>
+                          <p
+                            className="text-[11px] text-[var(--color-text-tertiary)] truncate mt-0.5 font-mono"
+                            title={item.path}
+                          >
                             {item.path}
                           </p>
                         </>

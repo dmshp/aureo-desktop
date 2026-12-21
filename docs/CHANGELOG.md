@@ -4,6 +4,22 @@
 ```markdown
 # Changelog
 
+## v0.1.4 — Shelf Drag & Drop Experience
+
+### Fitur Baru
+- **Drop ke pill Notch**: menarik file/folder dari Explorer ke pill Dynamic Notch otomatis membuka Notch, berpindah ke tab Shelf, dan menambahkan item ke Shelf. Border Notch menyala saat drag berada di atas pill.
+- **Drag-out dari Shelf**: item Shelf dapat ditarik keluar ke aplikasi lain (Explorer, browser untuk upload, WhatsApp, dll.) sebagai file nyata via native `DoDragDrop` (`drag` crate).
+- **Multi-select di MainWindow Shelf**: klik item memilih single, `Ctrl+Click`/`Shift+Click` menambah/mengurangi pilihan; saat drag dimulai pada item terpilih, semua item terpilih ikut ditarik.
+- Drag-out juga tersedia di tab Shelf pada Dynamic Notch (single item).
+
+### Perbaikan
+- NotchWindow kini menangani event drag-drop langsung (tab Shelf Notch tidak lagi punya listener drag-drop sendiri; menerima drop dilakukan oleh NotchWindow).
+- Indikator drag-over pada container Notch memberi umpan balik visual saat file dibawa ke atas pill.
+
+### Teknis
+- Dependency baru: `drag = "2"`.
+- Command baru: `shelf_start_drag(window, paths)`.
+
 ## v0.1.3 — Polish UX & Stabilitas Kecil
 
 ### Perbaikan
