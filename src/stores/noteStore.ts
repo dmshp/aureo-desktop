@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { listen } from "@tauri-apps/api/event";
 import * as api from "../lib/notes";
+import { reportError } from "../lib/errors";
 
 interface NoteStore {
   notes: api.Note[];
@@ -39,18 +40,30 @@ export const useNoteStore = create<NoteStore>((set, get) => ({
     }
   },
 
-  create: async (title, content, noteDate) => {
-    await api.notesCreate(title, content, noteDate);
-    await get().load();
+    create: async (title, content, noteDate) => {
+    try {
+      await api.notesCreate(title, content, noteDate);
+      await get().load();
+    } catch (e) {
+      reportError("Gagal menyimpan catatan", e);
+    }
   },
 
   update: async (id, title, content, noteDate) => {
-    await api.notesUpdate(id, title, content, noteDate);
-    await get().load();
+    try {
+      await api.notesUpdate(id, title, content, noteDate);
+      await get().load();
+    } catch (e) {
+      reportError("Gagal memperbarui catatan", e);
+    }
   },
 
   remove: async (id) => {
-    await api.notesDelete(id);
-    await get().load();
+    try {
+      await api.notesDelete(id);
+      await get().load();
+    } catch (e) {
+      reportError("Gagal menghapus catatan", e);
+    }
   },
 }));

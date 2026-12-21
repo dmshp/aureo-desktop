@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { reportError } from "../lib/errors";
 
 export interface AureoSettings {
   theme: "dark" | "light";
@@ -80,11 +81,11 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       } catch {
         // window notch mungkin belum siap
       }
-    } catch (e) {
-      console.error("settings load failed:", e);
-      applyTheme(get().settings.theme);
-      set({ loaded: true });
-    }
+      } catch (e) {
+        reportError("Gagal memuat pengaturan", e);
+        applyTheme(get().settings.theme);
+        set({ loaded: true });
+      }
   },
 
   set: async (key, value) => {

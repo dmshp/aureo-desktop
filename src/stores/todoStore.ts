@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { listen } from "@tauri-apps/api/event";
 import * as api from "../lib/todo";
+import { reportError } from "../lib/errors";
 
 interface TodoStore {
   todos: api.Todo[];
@@ -43,14 +44,22 @@ export const useTodoStore = create<TodoStore>((set, get) => ({
     }
   },
 
-  create: async (input) => {
-    await api.todoCreate(input);
-    await get().load();
+   create: async (input) => {
+    try {
+      await api.todoCreate(input);
+      await get().load();
+    } catch (e) {
+      reportError("Gagal menambah tugas", e);
+    }
   },
 
   update: async (input) => {
-    await api.todoUpdate(input);
-    await get().load();
+    try {
+      await api.todoUpdate(input);
+      await get().load();
+    } catch (e) {
+      reportError("Gagal menyimpan tugas", e);
+    }
   },
 
   toggle: async (id, done) => {
@@ -59,28 +68,46 @@ export const useTodoStore = create<TodoStore>((set, get) => ({
     }));
     try {
       await api.todoToggle(id, done);
+    } catch (e) {
+      reportError("Gagal mengubah status tugas", e);
     } finally {
       await get().load();
     }
   },
 
   remove: async (id) => {
-    await api.todoDelete(id);
-    await get().load();
+    try {
+      await api.todoDelete(id);
+      await get().load();
+    } catch (e) {
+      reportError("Gagal menghapus tugas", e);
+    }
   },
 
   clearCompleted: async () => {
-    await api.todoClearCompleted();
-    await get().load();
+    try {
+      await api.todoClearCompleted();
+      await get().load();
+    } catch (e) {
+      reportError("Gagal membersihkan tugas selesai", e);
+    }
   },
 
   addCategory: async (name) => {
-    await api.todoCategoryCreate(name);
-    await get().load();
+    try {
+      await api.todoCategoryCreate(name);
+      await get().load();
+    } catch (e) {
+      reportError("Gagal menambah kategori", e);
+    }
   },
 
   removeCategory: async (id) => {
-    await api.todoCategoryDelete(id);
-    await get().load();
+    try {
+      await api.todoCategoryDelete(id);
+      await get().load();
+    } catch (e) {
+      reportError("Gagal menghapus kategori", e);
+    }
   },
 }));

@@ -12,6 +12,7 @@ import ShelfView from "./features/shelf/ShelfView";
 import CalendarView from "./features/calendar/CalendarView";
 import SystemOverview from "./features/system/SystemOverview";
 import ToastHost from "./components/ToastHost";
+import ErrorBoundary from "./components/ErrorBoundary";
 import { ensureNotchEventSync } from "./stores/notchStore";
 import { useToastStore } from "./stores/toastStore";
 
@@ -21,7 +22,14 @@ interface Status {
   err?: string;
 }
 
-type MainTab = "overview" | "music" | "focus" | "todo" | "shelf" | "calendar" | "settings";
+type MainTab =
+  | "overview"
+  | "music"
+  | "focus"
+  | "todo"
+  | "shelf"
+  | "calendar"
+  | "settings";
 
 function MainWindow() {
   const [status, setStatus] = useState<Status>({});
@@ -53,13 +61,16 @@ function MainWindow() {
 
   useEffect(() => {
     let unlisten: (() => void) | null = null;
-    listen<{ id: number; title: string; deadline: string }>("todo-deadline-due", (e) => {
-      useToastStore.getState().push({
-        title: "To-do jatuh tempo",
-        message: `${e.payload.title} — ${e.payload.deadline}`,
-        kind: "warning",
-      });
-    }).then((fn) => {
+    listen<{ id: number; title: string; deadline: string }>(
+      "todo-deadline-due",
+      (e) => {
+        useToastStore.getState().push({
+          title: "To-do jatuh tempo",
+          message: `${e.payload.title} — ${e.payload.deadline}`,
+          kind: "warning",
+        });
+      }
+    ).then((fn) => {
       unlisten = fn;
     });
     return () => {
@@ -87,7 +98,11 @@ function MainWindow() {
               { id: "shelf", label: "Shelf", icon: FolderOpen },
               { id: "calendar", label: "Calendar", icon: Calendar },
               { id: "settings", label: "Settings" },
-            ] as { id: MainTab; label: string; icon?: React.ComponentType<{ size?: number }> }[]
+            ] as {
+              id: MainTab;
+              label: string;
+              icon?: React.ComponentType<{ size?: number }>;
+            }[]
           ).map((t) => {
             const Icon = t.icon;
             return (
@@ -109,29 +124,31 @@ function MainWindow() {
       </header>
 
       <div className="p-8">
-        {tab === "overview" && (
-          <div className="space-y-5">
-            <div className="flex items-center justify-between max-w-4xl">
-              <div>
-                <h2 className="text-2xl font-semibold tracking-tight">Overview</h2>
-                <p className="text-sm text-[var(--color-text-secondary)] mt-1">
-                  Dynamic Notch aktif di bagian atas layar ·{" "}
-                  <span className="font-mono">
-                    {status.ping ?? "…"} / {status.db ?? "…"}
-                  </span>
-                </p>
+        <ErrorBoundary key={tab} label={`Tab ${tab}`}>
+          {tab === "overview" && (
+            <div className="space-y-5">
+              <div className="flex items-center justify-between max-w-4xl">
+                <div>
+                  <h2 className="text-2xl font-semibold tracking-tight">Overview</h2>
+                  <p className="text-sm text-[var(--color-text-secondary)] mt-1">
+                    Dynamic Notch aktif di bagian atas layar ·{" "}
+                    <span className="font-mono">
+                      {status.ping ?? "…"} / {status.db ?? "…"}
+                    </span>
+                  </p>
+                </div>
               </div>
+              <SystemOverview />
             </div>
-            <SystemOverview />
-          </div>
-        )}
+          )}
 
-        {tab === "music" && <MusicView />}
-        {tab === "focus" && <FocusView />}
-        {tab === "todo" && <TodoView />}
-        {tab === "shelf" && <ShelfView />}
-        {tab === "calendar" && <CalendarView />}
-        {tab === "settings" && <SettingsView />}
+          {tab === "music" && <MusicView />}
+          {tab === "focus" && <FocusView />}
+          {tab === "todo" && <TodoView />}
+          {tab === "shelf" && <ShelfView />}
+          {tab === "calendar" && <CalendarView />}
+          {tab === "settings" && <SettingsView />}
+        </ErrorBoundary>
       </div>
 
       <ToastHost />
@@ -142,6 +159,18 @@ function MainWindow() {
 export default function App() {
   ensureNotchEventSync();
   const label = currentWindowLabel();
-  if (label === "notch") return <NotchWindow />;
-  return <MainWindow />;
+
+  if (label === "notch") {
+    return (
+      <ErrorBoundary label="Dynamic Notch">
+        <NotchWindow />
+      </ErrorBoundary>
+    );
+  }
+
+  return (
+    <ErrorBoundary label="Main Window">
+      <MainWindow />
+    </ErrorBoundary>
+  );
 }

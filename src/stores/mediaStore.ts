@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { listen } from "@tauri-apps/api/event";
 import * as api from "../lib/media";
+import { reportError } from "../lib/errors";
 
 interface MediaStore {
   state: api.MediaState | null;
@@ -56,7 +57,7 @@ export const useMediaStore = create<MediaStore>((set, get) => ({
         api.mediaGetState().then((s) => set({ state: s, nowMs: Date.now() })).catch(() => {});
       }, 200);
     } catch (e) {
-      console.error("mediaControl failed:", e);
+      reportError("Gagal mengontrol media", e);
     }
   },
 
@@ -67,7 +68,7 @@ export const useMediaStore = create<MediaStore>((set, get) => ({
         api.mediaGetState().then((s) => set({ state: s, nowMs: Date.now() })).catch(() => {});
       }, 200);
     } catch (e) {
-      console.error("mediaSeek failed:", e);
+      reportError("Gagal melakukan seek media", e);
     }
   },
 

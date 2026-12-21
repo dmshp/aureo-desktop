@@ -5,6 +5,7 @@ import { useToastStore } from "./toastStore";
 import { useSettingsStore } from "./settingsStore";
 import { playCompletionBeep } from "../lib/sound";
 import { isNotchWindow } from "../lib/window";
+import { reportError } from "../lib/errors";
 
 interface FocusStore {
   state: api.FocusState | null;
@@ -102,40 +103,68 @@ export const useFocusStore = create<FocusStore>((set, get) => ({
     }
   },
 
-  start: async (mode, durationSeconds) => {
-    const s = await api.focusStart(mode, durationSeconds);
-    set({ state: s, nowMs: Date.now() });
-    get().refreshStats();
+    start: async (mode, durationSeconds) => {
+    try {
+      const s = await api.focusStart(mode, durationSeconds);
+      set({ state: s, nowMs: Date.now() });
+      get().refreshStats();
+    } catch (e) {
+      reportError("Gagal memulai timer", e);
+    }
   },
 
   pause: async () => {
-    const s = await api.focusPause();
-    set({ state: s });
+    try {
+      const s = await api.focusPause();
+      set({ state: s });
+    } catch (e) {
+      reportError("Gagal menjeda timer", e);
+    }
   },
 
   resume: async () => {
-    const s = await api.focusResume();
-    set({ state: s, nowMs: Date.now() });
+    try {
+      const s = await api.focusResume();
+      set({ state: s, nowMs: Date.now() });
+    } catch (e) {
+      reportError("Gagal melanjutkan timer", e);
+    }
   },
 
   reset: async (mode) => {
-    const s = await api.focusReset(mode);
-    set({ state: s });
+    try {
+      const s = await api.focusReset(mode);
+      set({ state: s });
+    } catch (e) {
+      reportError("Gagal mereset timer", e);
+    }
   },
 
   setMode: async (mode, durationSeconds) => {
-    const s = await api.focusSetMode(mode, durationSeconds);
-    set({ state: s });
+    try {
+      const s = await api.focusSetMode(mode, durationSeconds);
+      set({ state: s });
+    } catch (e) {
+      reportError("Gagal mengganti mode timer", e);
+    }
   },
 
   skip: async () => {
-    const s = await api.focusSkip();
-    set({ state: s });
-    get().refreshStats();
+    try {
+      const s = await api.focusSkip();
+      set({ state: s });
+      get().refreshStats();
+    } catch (e) {
+      reportError("Gagal melewati sesi timer", e);
+    }
   },
 
   setConfig: async (cfg) => {
-    const s = await api.focusSetConfig(cfg);
-    set({ state: s });
+    try {
+      const s = await api.focusSetConfig(cfg);
+      set({ state: s });
+    } catch (e) {
+      reportError("Gagal menyimpan konfigurasi timer", e);
+    }
   },
 }));
