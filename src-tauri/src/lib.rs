@@ -165,6 +165,8 @@ pub fn run() {
             commands::test_native_notification,
             commands::get_autostart_status,
             commands::backup_database,
+            commands::list_backups,
+            commands::restore_database,
             focus::focus_get_state,
             focus::focus_start,
             focus::focus_pause,

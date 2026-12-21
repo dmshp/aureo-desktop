@@ -1,15 +1,26 @@
-use rusqlite::Connection;
+use rusqlite::{Connection, OpenFlags};
 use serde::Serialize;
 use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_notification::NotificationExt;
+use windows::Win32::Foundation::SYSTEMTIME;
+use windows::Win32::System::SystemInformation::GetLocalTime;
 
 #[derive(Clone, Serialize)]
 pub struct SettingPayload {
     pub key: String,
     pub value: String,
+}
+
+#[derive(Clone, Serialize)]
+pub struct BackupInfo {
+    pub name: String,
+    pub path: String,
+    pub size_bytes: u64,
+    pub modified_ms: u64,
 }
 
 #[tauri::command]
@@ -58,11 +69,16 @@ pub fn set_setting(
     key: String,
     value: String,
 ) -> Result<(), String> {
-    {
-        let conn = db.lock().map_err(|e| e.to_string())?;
-        crate::settings::set(&conn, &key, &value)?;
+    // Validasi hotkey sebelum menulis apa pun ke database
+    if key == "hotkey_toggle_notch" {
+        let previous = {
+            let conn = db.lock().map_err(|e| e.to_string())?;
+            crate::settings::get(&conn, "hotkey_toggle_notch").ok().flatten()
+        };
+        crate::windows::notch::apply_hotkey(&app, previous.as_deref(), &value)?;
     }
 
+    // Ubah autostart Windows lebih dulu; jika gagal, jangan simpan setting
     if key == "startup_enabled" {
         let enabled = value == "true" || value == "1";
         let res = if enabled {
@@ -71,12 +87,13 @@ pub fn set_setting(
             app.autolaunch().disable()
         };
         if let Err(e) = res {
-            eprintln!("[aureo] autostart toggle error: {e}");
+            return Err(format!("Gagal mengubah autostart Windows: {e}"));
         }
     }
 
-    if key == "hotkey_toggle_notch" {
-        crate::windows::notch::register_hotkey(&app, &value);
+    {
+        let conn = db.lock().map_err(|e| e.to_string())?;
+        crate::settings::set(&conn, &key, &value)?;
     }
 
     let _ = app.emit(
@@ -131,18 +148,16 @@ pub fn get_autostart_status(app: AppHandle) -> Result<bool, String> {
 }
 
 #[tauri::command]
-pub fn backup_database(app: AppHandle, db: State<'_, Mutex<Connection>>) -> Result<String, String> {
+pub fn backup_database(
+    app: AppHandle,
+    db: State<'_, Mutex<Connection>>,
+) -> Result<String, String> {
     let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
     let backups_dir = dir.join("backups");
     std::fs::create_dir_all(&backups_dir).map_err(|e| e.to_string())?;
 
-    let now = chrono_now();
-    let dest = backups_dir.join(format!("aureo-backup-{}.db", now));
+    let dest = unique_backup_path(&backups_dir, "aureo-backup");
     let dest_str = dest.to_string_lossy().to_string();
-
-    if dest.exists() {
-        std::fs::remove_file(&dest).map_err(|e| e.to_string())?;
-    }
 
     let conn = db.lock().map_err(|e| e.to_string())?;
     conn.execute("VACUUM INTO ?1", [&dest_str])
@@ -151,11 +166,155 @@ pub fn backup_database(app: AppHandle, db: State<'_, Mutex<Connection>>) -> Resu
     Ok(dest_str)
 }
 
-fn chrono_now() -> String {
-    use std::time::{SystemTime, UNIX_EPOCH};
-    let secs = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0);
-    format!("{}", secs)
+#[tauri::command]
+pub fn list_backups(app: AppHandle) -> Result<Vec<BackupInfo>, String> {
+    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let backups_dir = dir.join("backups");
+    if !backups_dir.exists() {
+        return Ok(Vec::new());
+    }
+
+    let mut out = Vec::new();
+    let entries = std::fs::read_dir(&backups_dir).map_err(|e| e.to_string())?;
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if !path.is_file() {
+            continue;
+        }
+        let ext = path
+            .extension()
+            .and_then(|s| s.to_str())
+            .unwrap_or("");
+        if !ext.eq_ignore_ascii_case("db") {
+            continue;
+        }
+        let meta = match entry.metadata() {
+            Ok(m) => m,
+            Err(_) => continue,
+        };
+        let modified_ms = meta
+            .modified()
+            .ok()
+            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+            .map(|d| d.as_millis() as u64)
+            .unwrap_or(0);
+
+        out.push(BackupInfo {
+            name: path
+                .file_name()
+                .unwrap_or_default()
+                .to_string_lossy()
+                .to_string(),
+            path: path.to_string_lossy().to_string(),
+            size_bytes: meta.len(),
+            modified_ms,
+        });
+    }
+
+    out.sort_by(|a, b| b.modified_ms.cmp(&a.modified_ms));
+    Ok(out)
+}
+
+#[tauri::command]
+pub fn restore_database(
+    app: AppHandle,
+    db: State<'_, Mutex<Connection>>,
+    path: String,
+) -> Result<String, String> {
+    let backup_path = PathBuf::from(&path);
+    if !backup_path.is_file() {
+        return Err("File backup tidak ditemukan".to_string());
+    }
+
+    // 1) Validasi file backup adalah SQLite sehat dan database Aureo
+    {
+        let test_conn = Connection::open_with_flags(&backup_path, OpenFlags::SQLITE_OPEN_READ_ONLY)
+            .map_err(|e| format!("Bukan file SQLite yang valid: {e}"))?;
+
+        let check: String = test_conn
+            .query_row("PRAGMA quick_check", [], |r| r.get(0))
+            .map_err(|e| format!("Gagal memeriksa backup: {e}"))?;
+        if !check.eq_ignore_ascii_case("ok") {
+            return Err("File backup rusak (quick_check gagal)".to_string());
+        }
+
+        let has_migrations: i64 = test_conn
+            .query_row(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='_migrations'",
+                [],
+                |r| r.get(0),
+            )
+            .map_err(|e| format!("Gagal membaca skema backup: {e}"))?;
+        if has_migrations == 0 {
+            return Err("File backup bukan database Aureo".to_string());
+        }
+    }
+
+    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let backups_dir = dir.join("backups");
+    std::fs::create_dir_all(&backups_dir).map_err(|e| e.to_string())?;
+    let db_path = dir.join("aureo.db");
+
+    // 2) Backup otomatis kondisi saat ini sebelum ditimpa
+    let pre_path = unique_backup_path(&backups_dir, "aureo-pre-restore");
+    {
+        let pre_str = pre_path.to_string_lossy().to_string();
+        let conn = db.lock().map_err(|e| e.to_string())?;
+        conn.execute("VACUUM INTO ?1", [&pre_str])
+            .map_err(|e| format!("gagal membuat backup otomatis: {e}"))?;
+    }
+
+    // 3) Ganti database aktif dengan koneksi baru dari file backup
+    {
+        let mut conn = db.lock().map_err(|e| e.to_string())?;
+        let _ = conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);");
+
+        let placeholder = Connection::open_in_memory().map_err(|e| e.to_string())?;
+        let old = std::mem::replace(&mut *conn, placeholder);
+        drop(old);
+
+        for suffix in ["-wal", "-shm"] {
+            let sidecar = PathBuf::from(format!("{}{}", db_path.display(), suffix));
+            if sidecar.exists() {
+                let _ = std::fs::remove_file(&sidecar);
+            }
+        }
+
+        std::fs::copy(&backup_path, &db_path)
+            .map_err(|e| format!("Gagal menyalin backup ke database: {e}"))?;
+
+        let mut new_conn = Connection::open(&db_path).map_err(|e| e.to_string())?;
+        new_conn
+            .pragma_update(None, "journal_mode", &"WAL")
+            .map_err(|e| e.to_string())?;
+        new_conn
+            .pragma_update(None, "foreign_keys", &"ON")
+            .map_err(|e| e.to_string())?;
+
+        crate::db::run_migrations(&mut new_conn).map_err(|e| e.to_string())?;
+
+        *conn = new_conn;
+    }
+
+    let _ = app.emit("database-restored", ());
+    Ok(pre_path.to_string_lossy().to_string())
+}
+
+fn local_timestamp_compact() -> String {
+    let st: SYSTEMTIME = unsafe { GetLocalTime() };
+    format!(
+        "{:04}{:02}{:02}-{:02}{:02}{:02}",
+        st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond
+    )
+}
+
+fn unique_backup_path(dir: &Path, prefix: &str) -> PathBuf {
+    let ts = local_timestamp_compact();
+    let mut candidate = dir.join(format!("{prefix}-{ts}.db"));
+    let mut n = 2;
+    while candidate.exists() {
+        candidate = dir.join(format!("{prefix}-{ts}-{n}.db"));
+        n += 1;
+    }
+    candidate
 }

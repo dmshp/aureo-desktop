@@ -158,6 +158,19 @@ function MainWindow() {
 
 export default function App() {
   ensureNotchEventSync();
+  useEffect(() => {
+    let unlisten: (() => void) | null = null;
+    listen("database-restored", () => {
+      if (currentWindowLabel() === "notch") {
+        window.location.reload();
+      }
+    }).then((fn) => {
+      unlisten = fn;
+    });
+    return () => {
+      if (unlisten) unlisten();
+    };
+  }, []);
   const label = currentWindowLabel();
 
   if (label === "notch") {

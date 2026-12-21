@@ -507,11 +507,13 @@ fn complete_or_skip_internal(app: &AppHandle, completed: bool) -> Result<FocusSt
         state.ends_at_ms = None;
     }
 
-    save_state(&conn, &state)?;
+        save_state(&conn, &state)?;
     drop(conn);
 
     let _ = app.emit("focus-state-changed", &state);
-        if completed {
+
+    if completed {
+        // 1) Notifikasi Windows native (jika diaktifkan di Settings)
         let notifications_enabled = {
             let db = app.state::<Mutex<Connection>>();
             db.lock()
@@ -549,6 +551,17 @@ fn complete_or_skip_internal(app: &AppHandle, completed: bool) -> Result<FocusSt
                 .body(body)
                 .show();
         }
+
+        // 2) Event ke frontend: toast, beep, auto-expand Notch
+        let _ = app.emit(
+            "focus-completed",
+            FocusCompletedPayload {
+                mode: prev_mode,
+                duration_seconds,
+                next_mode: state.mode.clone(),
+                auto_started: auto_start,
+            },
+        );
     }
 
     Ok(state)

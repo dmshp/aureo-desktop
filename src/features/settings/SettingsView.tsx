@@ -1,14 +1,54 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { Moon, Sun, Database, FolderDown, Check, Monitor, Bell } from "lucide-react";
+import {
+  Moon,
+  Sun,
+  Database,
+  FolderDown,
+  Check,
+  Bell,
+  Monitor,
+  RotateCcw,
+  RefreshCw,
+} from "lucide-react";
 import { useSettingsStore } from "../../stores/settingsStore";
+import { reportError } from "../../lib/errors";
+import { useToastStore } from "../../stores/toastStore";
 
-function Row({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+interface BackupInfo {
+  name: string;
+  path: string;
+  size_bytes: number;
+  modified_ms: number;
+}
+
+function formatSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(2)} MB`;
+}
+
+function formatDate(ms: number): string {
+  if (!ms) return "-";
+  return new Date(ms).toLocaleString("id-ID");
+}
+
+function Row({
+  label,
+  hint,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  children: React.ReactNode;
+}) {
   return (
     <div className="flex items-center justify-between gap-4 py-3 border-b border-[var(--color-border)] last:border-b-0">
       <div className="min-w-0">
         <p className="text-sm font-medium">{label}</p>
-        {hint && <p className="text-xs text-[var(--color-text-tertiary)] mt-0.5">{hint}</p>}
+        {hint && (
+          <p className="text-xs text-[var(--color-text-tertiary)] mt-0.5">{hint}</p>
+        )}
       </div>
       <div className="shrink-0 flex items-center gap-2">{children}</div>
     </div>
@@ -44,12 +84,20 @@ function NumberInput({
         }}
         className="w-20 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-tertiary)] px-2 py-1.5 text-sm font-mono outline-none focus:border-[var(--color-accent)]"
       />
-      {suffix && <span className="text-xs text-[var(--color-text-tertiary)]">{suffix}</span>}
+      {suffix && (
+        <span className="text-xs text-[var(--color-text-tertiary)]">{suffix}</span>
+      )}
     </div>
   );
 }
 
-function Toggle({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
+function Toggle({
+  checked,
+  onChange,
+}: {
+  checked: boolean;
+  onChange: (v: boolean) => void;
+}) {
   return (
     <button
       type="button"
@@ -71,13 +119,52 @@ function Toggle({ checked, onChange }: { checked: boolean; onChange: (v: boolean
 
 export default function SettingsView() {
   const { settings, set } = useSettingsStore();
+
   const [dbPath, setDbPath] = useState<string>("");
   const [backupPath, setBackupPath] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const [backups, setBackups] = useState<BackupInfo[]>([]);
+  const [backupsLoading, setBackupsLoading] = useState(false);
+  const [confirmRestorePath, setConfirmRestorePath] = useState<string | null>(null);
+  const [restoring, setRestoring] = useState(false);
+
+  const [hotkeyDraft, setHotkeyDraft] = useState(settings.hotkey_toggle_notch);
+  const [hotkeyApplying, setHotkeyApplying] = useState(false);
+
+  const loadBackups = async () => {
+    setBackupsLoading(true);
+    try {
+      const list = await invoke<BackupInfo[]>("list_backups");
+      setBackups(list);
+    } catch (e) {
+      reportError("Gagal memuat daftar backup", e);
+    } finally {
+      setBackupsLoading(false);
+    }
+  };
+
   useEffect(() => {
     invoke<string>("get_db_path").then(setDbPath).catch(() => {});
+    loadBackups();
+
+    // Sinkronkan toggle startup dengan status autostart Windows yang sebenarnya
+    (async () => {
+      try {
+        const osEnabled = await invoke<boolean>("get_autostart_status");
+        const current = useSettingsStore.getState().settings.startup_enabled;
+        if (osEnabled !== current) {
+          await set("startup_enabled", osEnabled);
+        }
+      } catch (e) {
+        console.error("sync autostart failed:", e);
+      }
+    })();
   }, []);
+
+  useEffect(() => {
+    setHotkeyDraft(settings.hotkey_toggle_notch);
+  }, [settings.hotkey_toggle_notch]);
 
   const handleBackup = async () => {
     setBusy(true);
@@ -85,18 +172,53 @@ export default function SettingsView() {
     try {
       const p = await invoke<string>("backup_database");
       setBackupPath(p);
+      await loadBackups();
     } catch (e) {
-      setBackupPath(`Gagal: ${String(e)}`);
+      reportError("Gagal membuat backup", e);
     } finally {
       setBusy(false);
     }
   };
 
-    const handleTestNotif = async () => {
+  const handleRestore = async (path: string) => {
+    setRestoring(true);
+    try {
+      await invoke<string>("restore_database", { path });
+      setConfirmRestorePath(null);
+      useToastStore.getState().push({
+        title: "Database dipulihkan",
+        message: "Memuat ulang tampilan…",
+        kind: "success",
+      });
+      setTimeout(() => window.location.reload(), 900);
+    } catch (e) {
+      reportError("Gagal memulihkan database", e);
+    } finally {
+      setRestoring(false);
+    }
+  };
+
+  const handleApplyHotkey = async () => {
+    const clean = hotkeyDraft.trim();
+    if (!clean) {
+      setHotkeyDraft(settings.hotkey_toggle_notch);
+      return;
+    }
+    setHotkeyApplying(true);
+    try {
+      await set("hotkey_toggle_notch", clean);
+    } finally {
+      setHotkeyApplying(false);
+      const latest = useSettingsStore.getState().settings.hotkey_toggle_notch;
+      setHotkeyDraft(latest);
+    }
+  };
+
+  const handleTestNotif = async () => {
     try {
       await invoke("test_native_notification");
     } catch (e) {
-      console.error("test notification failed:", e);
+      reportError("Gagal mengirim notifikasi tes", e);
     }
   };
 
@@ -104,7 +226,7 @@ export default function SettingsView() {
     try {
       await invoke("notch_reposition_primary");
     } catch (e) {
-      console.error("reposition failed:", e);
+      reportError("Gagal memusatkan Notch", e);
     }
   };
 
@@ -227,10 +349,13 @@ export default function SettingsView() {
 
       <section className="mt-4 rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-bg-secondary)] px-5">
         <h3 className="text-xs uppercase tracking-wider text-[var(--color-text-tertiary)] pt-4 pb-2">
-          Windows Integration (disiapkan)
+          Windows Integration
         </h3>
 
-        <Row label="Mulai saat Windows menyala" hint="Aktifkan agar Aureo otomatis berjalan saat login Windows">
+        <Row
+          label="Mulai saat Windows menyala"
+          hint="Aktifkan agar Aureo otomatis berjalan saat login Windows"
+        >
           <Toggle
             checked={settings.startup_enabled}
             onChange={(v) => set("startup_enabled", v)}
@@ -244,15 +369,32 @@ export default function SettingsView() {
           />
         </Row>
 
-        <Row label="Global hotkey" hint="Toggle Notch dari mana saja">
+        <Row
+          label="Global hotkey"
+          hint="Toggle Notch dari mana saja. Contoh: Alt+Space, Ctrl+Alt+N"
+        >
           <input
             type="text"
-            value={settings.hotkey_toggle_notch}
-            onChange={(e) => set("hotkey_toggle_notch", e.target.value)}
+            value={hotkeyDraft}
+            onChange={(e) => setHotkeyDraft(e.target.value)}
+            placeholder="Alt+Space"
             className="w-36 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-tertiary)] px-2 py-1.5 text-xs font-mono outline-none focus:border-[var(--color-accent)]"
           />
+          <button
+            type="button"
+            onClick={handleApplyHotkey}
+            disabled={
+              hotkeyApplying ||
+              !hotkeyDraft.trim() ||
+              hotkeyDraft.trim() === settings.hotkey_toggle_notch
+            }
+            className="rounded-[var(--radius-md)] bg-[var(--color-accent)] hover:bg-[var(--color-accent-hover)] disabled:opacity-50 px-2.5 py-1.5 text-xs font-medium text-white transition-colors"
+          >
+            {hotkeyApplying ? "…" : "Terapkan"}
+          </button>
         </Row>
-                <Row label="Notifikasi Windows" hint="Tes notifikasi native Windows">
+
+        <Row label="Tes notifikasi Windows" hint="Kirim notifikasi native untuk verifikasi">
           <button
             onClick={handleTestNotif}
             className="flex items-center gap-1.5 rounded-[var(--radius-md)] border border-[var(--color-border)] hover:bg-[var(--color-bg-hover)] px-3 py-1.5 text-xs transition-colors"
@@ -261,7 +403,10 @@ export default function SettingsView() {
           </button>
         </Row>
 
-        <Row label="Posisi multi-monitor" hint="Pusatkan Dynamic Notch ke monitor utama (DPI-aware)">
+        <Row
+          label="Posisi multi-monitor"
+          hint="Pusatkan Dynamic Notch ke monitor utama (DPI-aware)"
+        >
           <button
             onClick={handleRepositionPrimary}
             className="flex items-center gap-1.5 rounded-[var(--radius-md)] border border-[var(--color-border)] hover:bg-[var(--color-bg-hover)] px-3 py-1.5 text-xs transition-colors"
@@ -280,7 +425,10 @@ export default function SettingsView() {
           <Database size={16} className="text-[var(--color-text-tertiary)]" />
         </Row>
 
-        <Row label="Backup database" hint="Salin aman seluruh data ke folder backup AppData">
+        <Row
+          label="Backup database"
+          hint="Salin aman seluruh data ke folder backup AppData"
+        >
           <button
             onClick={handleBackup}
             disabled={busy}
@@ -292,11 +440,90 @@ export default function SettingsView() {
         </Row>
 
         {backupPath && (
-          <div className="pb-4 text-xs font-mono break-all text-[var(--color-text-secondary)] flex items-start gap-1.5">
+          <div className="pb-3 text-xs font-mono break-all text-[var(--color-text-secondary)] flex items-start gap-1.5">
             <Check size={14} className="text-[var(--color-success)] shrink-0 mt-0.5" />
             <span>{backupPath}</span>
           </div>
         )}
+
+        <div className="py-3 border-t border-[var(--color-border)]">
+          <div className="flex items-center justify-between mb-2">
+            <p className="text-xs uppercase tracking-wider text-[var(--color-text-tertiary)]">
+              Daftar Backup
+            </p>
+            <button
+              type="button"
+              onClick={loadBackups}
+              className="flex items-center gap-1 rounded-[var(--radius-md)] border border-[var(--color-border)] hover:bg-[var(--color-bg-hover)] px-2 py-1 text-[11px] transition-colors"
+            >
+              <RefreshCw size={11} className={backupsLoading ? "animate-spin" : ""} />
+              Refresh
+            </button>
+          </div>
+
+          {!backupsLoading && backups.length === 0 && (
+            <p className="text-xs text-[var(--color-text-tertiary)]">
+              Belum ada file backup di folder backups.
+            </p>
+          )}
+
+          {backupsLoading && backups.length === 0 && (
+            <p className="text-xs text-[var(--color-text-tertiary)]">
+              Memuat daftar backup…
+            </p>
+          )}
+
+          <div className="space-y-1.5">
+            {backups.map((b) => (
+              <div
+                key={b.path}
+                className="flex items-center justify-between gap-2 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-tertiary)] px-2.5 py-2 text-xs"
+              >
+                <div className="min-w-0">
+                  <p className="font-mono truncate" title={b.name}>
+                    {b.name}
+                  </p>
+                  <p className="text-[10px] text-[var(--color-text-tertiary)]">
+                    {formatDate(b.modified_ms)} · {formatSize(b.size_bytes)}
+                  </p>
+                </div>
+
+                {confirmRestorePath === b.path ? (
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => handleRestore(b.path)}
+                      disabled={restoring}
+                      className="rounded-[var(--radius-md)] bg-[var(--color-danger)] hover:opacity-90 disabled:opacity-50 px-2 py-1 text-[11px] text-white"
+                    >
+                      {restoring ? "Memulihkan…" : "Ya, restore"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmRestorePath(null)}
+                      className="rounded-[var(--radius-md)] border border-[var(--color-border)] px-2 py-1 text-[11px]"
+                    >
+                      Batal
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmRestorePath(b.path)}
+                    disabled={restoring}
+                    className="flex items-center gap-1 rounded-[var(--radius-md)] border border-[var(--color-border)] hover:bg-[var(--color-bg-hover)] px-2 py-1 text-[11px] shrink-0 transition-colors"
+                  >
+                    <RotateCcw size={12} /> Restore
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+
+          <p className="text-[11px] text-[var(--color-text-tertiary)] mt-2">
+            Restore akan membuat backup otomatis kondisi saat ini terlebih dahulu, lalu memuat ulang tampilan.
+          </p>
+        </div>
       </section>
     </div>
   );

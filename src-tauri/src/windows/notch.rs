@@ -117,26 +117,42 @@ pub fn toggle_from_hotkey(app: &AppHandle) {
 }
 
 pub fn register_hotkey(app: &AppHandle, hotkey: &str) {
-    let clean = hotkey.trim();
-    if clean.is_empty() {
-        return;
+    if let Err(e) = apply_hotkey(app, None, hotkey) {
+        eprintln!("[aureo] {e}");
     }
+}
+
+pub fn apply_hotkey(
+    app: &AppHandle,
+    previous: Option<&str>,
+    new_hotkey: &str,
+) -> Result<(), String> {
+    let clean = new_hotkey.trim();
+    if clean.is_empty() {
+        return Err("Hotkey tidak boleh kosong".to_string());
+    }
+
+    let shortcut: Shortcut = clean
+        .parse()
+        .map_err(|e| format!("Format hotkey tidak valid: {e}"))?;
 
     let gs = app.global_shortcut();
     let _ = gs.unregister_all();
 
-    match clean.parse::<Shortcut>() {
-        Ok(shortcut) => {
-            if let Err(e) = gs.register(shortcut) {
-                eprintln!("[aureo] register hotkey '{clean}' gagal: {e}");
-            } else {
-                println!("[aureo] global hotkey aktif: {clean}");
+    if let Err(e) = gs.register(shortcut) {
+        // Pulihkan hotkey lama jika pendaftaran baru gagal
+        if let Some(prev) = previous.map(|s| s.trim()).filter(|s| !s.is_empty()) {
+            if let Ok(prev_sc) = prev.parse::<Shortcut>() {
+                let _ = gs.register(prev_sc);
             }
         }
-        Err(e) => {
-            eprintln!("[aureo] format hotkey '{clean}' tidak valid: {e}");
-        }
+        return Err(format!(
+            "Hotkey tidak bisa didaftarkan (mungkin sudah dipakai aplikasi lain): {e}"
+        ));
     }
+
+    println!("[aureo] global hotkey aktif: {clean}");
+    Ok(())
 }
 
 fn compact_size(conn: &Connection) -> (f64, f64) {

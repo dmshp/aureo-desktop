@@ -98,7 +98,7 @@ pub fn init(app: &tauri::AppHandle) -> Result<Connection, Box<dyn std::error::Er
     Ok(conn)
 }
 
-fn run_migrations(conn: &mut Connection) -> Result<(), rusqlite::Error> {
+pub(crate) fn run_migrations(conn: &mut Connection) -> Result<(), rusqlite::Error> {
     conn.execute(
         "CREATE TABLE IF NOT EXISTS _migrations (
             version INTEGER PRIMARY KEY,
