@@ -326,3 +326,27 @@ fn unique_backup_path(dir: &Path, prefix: &str) -> PathBuf {
     }
     candidate
 }
+
+#[tauri::command]
+pub fn delete_backup(app: AppHandle, path: String) -> Result<(), String> {
+    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let backups_dir = dir.join("backups");
+
+    let canonical_backups = backups_dir
+        .canonicalize()
+        .unwrap_or_else(|_| backups_dir.clone());
+
+    let backup_path = PathBuf::from(&path);
+    let canonical_file = backup_path
+        .canonicalize()
+        .map_err(|_| "File backup tidak ditemukan".to_string())?;
+
+    if !canonical_file.starts_with(&canonical_backups) {
+        return Err("Hanya boleh menghapus file di folder backups".to_string());
+    }
+
+    std::fs::remove_file(&canonical_file)
+        .map_err(|e| format!("Gagal menghapus backup: {e}"))?;
+
+    Ok(())
+}

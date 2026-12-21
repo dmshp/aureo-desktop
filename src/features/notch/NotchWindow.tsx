@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  ChevronUp,
   Pin,
   PinOff,
   Music,
@@ -11,6 +10,7 @@ import {
 } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useNotchStore, type NotchTab } from "../../stores/notchStore";
 import { useSettingsStore } from "../../stores/settingsStore";
 import { useFocusStore } from "../../stores/focusStore";
@@ -39,21 +39,31 @@ function useClock() {
   return now;
 }
 
-function AudioBars() {
+function AudioBars({ animated }: { animated: boolean }) {
   const bars = [0, 1, 2, 3];
+  const staticHeights = [8, 14, 6, 10];
+
   return (
     <div className="flex items-end justify-center gap-[3px] h-4">
       {bars.map((i) => (
         <motion.span
           key={i}
           className="w-[3px] rounded-full bg-[var(--color-accent)]"
-          animate={{ height: ["4px", "14px", "7px", "12px", "4px"] }}
-          transition={{
-            duration: 0.85 + i * 0.12,
-            repeat: Infinity,
-            ease: "easeInOut",
-            delay: i * 0.1,
-          }}
+          animate={
+            animated
+              ? { height: ["4px", "14px", "7px", "12px", "4px"] }
+              : { height: `${staticHeights[i]}px` }
+          }
+          transition={
+            animated
+              ? {
+                  duration: 0.85 + i * 0.12,
+                  repeat: Infinity,
+                  ease: "easeInOut",
+                  delay: i * 0.1,
+                }
+              : { duration: 0 }
+          }
         />
       ))}
     </div>
@@ -74,10 +84,11 @@ export default function NotchWindow() {
 
   const focusRemaining = computeRemainingMs(focusState, focusNowMs);
   const focusRunning = focusState?.status === "running";
+
   const isCompactLyrics =
     !expanded && settings.notch_lyrics_mode && !!mediaState?.available;
 
-  // Ambil lirik saat mode lirik compact aktif & lagu diputar
+  // Ambil lirik saat mode lirik compact aktif
   useEffect(() => {
     if (!settings.notch_lyrics_mode) return;
     if (mediaState?.available && mediaState.title) {
@@ -110,14 +121,106 @@ export default function NotchWindow() {
     activeTab,
   ]);
 
+  // Auto-expand saat timer fokus selesai
   useEffect(() => {
     let unlisten: (() => void) | null = null;
+
     listen("focus-completed", () => {
       const st = useNotchStore.getState();
-      if (!st.expanded) st.setExpanded(true);
-    }).then((fn) => {
-      unlisten = fn;
-    });
+      if (!st.expanded) {
+        void st.setExpanded(true);
+      }
+    })
+      .then((fn) => {
+        unlisten = fn;
+      })
+      .catch(() => {});
+
+    return () => {
+      if (unlisten) unlisten();
+    };
+  }, []);
+
+    // Shortcut keyboard saat Notch expanded
+  useEffect(() => {
+    if (!expanded) return;
+
+    const isTypingTarget = (target: EventTarget | null) => {
+      if (!(target instanceof HTMLElement)) return false;
+      const tag = target.tagName;
+      return (
+        tag === "INPUT" ||
+        tag === "TEXTAREA" ||
+        tag === "SELECT" ||
+        target.isContentEditable
+      );
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (isTypingTarget(e.target)) {
+        if (e.key === "Escape") {
+          (e.target as HTMLElement).blur();
+        }
+        return;
+      }
+
+      if (e.key === "Escape") {
+        e.preventDefault();
+        void collapse();
+        return;
+      }
+
+      if (e.key === "Tab") {
+        e.preventDefault();
+        const ids = TABS.map((t) => t.id);
+        const currentIdx = ids.indexOf(activeTab);
+        const dir = e.shiftKey ? -1 : 1;
+        const nextIdx = (currentIdx + dir + ids.length) % ids.length;
+        setActiveTab(ids[nextIdx]);
+        return;
+      }
+
+      if (e.key >= "1" && e.key <= "4") {
+        const idx = Number(e.key) - 1;
+        const tab = TABS[idx];
+        if (tab) {
+          e.preventDefault();
+          setActiveTab(tab.id);
+        }
+        return;
+      }
+
+      if (e.key === " " && activeTab === "music") {
+        const media = useMediaStore.getState().state;
+        if (media?.available) {
+          e.preventDefault();
+          void useMediaStore.getState().control("toggle");
+        }
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [expanded, activeTab, collapse, setActiveTab]);
+
+  // Auto-collapse saat window kehilangan fokus (kecuali sedang dipin)
+  useEffect(() => {
+    let unlisten: (() => void) | null = null;
+
+    getCurrentWindow()
+      .onFocusChanged(({ payload: focused }) => {
+        if (!focused) {
+          const pinned = useSettingsStore.getState().settings.notch_pinned;
+          if (!pinned) {
+            void useNotchStore.getState().collapse();
+          }
+        }
+      })
+      .then((fn) => {
+        unlisten = fn;
+      })
+      .catch(() => {});
+
     return () => {
       if (unlisten) unlisten();
     };
@@ -169,6 +272,13 @@ export default function NotchWindow() {
     minute: "2-digit",
   });
 
+  const dateLabel = now.toLocaleDateString("id-ID", {
+    weekday: "long",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+
   const isLight = settings.theme === "light";
   const bgAlpha = Math.max(0.75, Math.min(1, settings.notch_opacity));
   const notchBg = isLight
@@ -200,7 +310,6 @@ export default function NotchWindow() {
           className="h-[44px] shrink-0 px-4 flex items-center justify-between gap-2 cursor-pointer"
           onClick={() => setExpanded(!expanded)}
         >
-          {/* Kiri */}
           {isCompactLyrics ? (
             <div className="w-4 shrink-0" />
           ) : (
@@ -212,7 +321,6 @@ export default function NotchWindow() {
             </div>
           )}
 
-          {/* Tengah */}
           <div className="flex-1 flex items-center justify-center min-w-0 px-1">
             {isCompactLyrics ? (
               <div className="flex items-center gap-2 min-w-0 max-w-full">
@@ -233,11 +341,10 @@ export default function NotchWindow() {
                 </span>
               </div>
             ) : !expanded && mediaState?.available && mediaState.is_playing ? (
-              <AudioBars />
+              <AudioBars animated={settings.animations_enabled} />
             ) : null}
           </div>
 
-          {/* Kanan */}
           <div className="flex items-center gap-2 shrink-0">
             {focusRunning && (
               <span
@@ -254,18 +361,16 @@ export default function NotchWindow() {
             )}
 
             {!isCompactLyrics && (
-              <span className="text-[12px] font-mono opacity-80">{time}</span>
+              <span
+                className={`${
+                  expanded ? "text-[11px]" : "text-[12px]"
+                } font-mono opacity-80 whitespace-nowrap`}
+                title={now.toLocaleString("id-ID")}
+              >
+                {expanded ? `${dateLabel} · ${time}` : time}
+              </span>
             )}
 
-            <motion.span
-              animate={{ rotate: expanded ? 180 : 0 }}
-              transition={
-                settings.animations_enabled ? { duration: 0.2 } : { duration: 0 }
-              }
-              className="opacity-50"
-            >
-              <ChevronUp size={14} />
-            </motion.span>
           </div>
         </div>
 

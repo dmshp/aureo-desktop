@@ -115,13 +115,18 @@ export default function MusicView() {
   const [dashboard, setDashboard] = useState<MusicDashboard | null>(null);
   const [dashLoading, setDashLoading] = useState(false);
 
+  const customRangeReversed = range === "custom" && fromDate > toDate;
+
   const loadDashboard = async () => {
     setDashLoading(true);
     try {
+      const effectiveFrom = fromDate <= toDate ? fromDate : toDate;
+      const effectiveTo = fromDate <= toDate ? toDate : fromDate;
+
       const data = await musicDashboardGet({
         range,
-        from: range === "custom" ? fromDate : null,
-        to: range === "custom" ? toDate : null,
+        from: range === "custom" ? effectiveFrom : null,
+        to: range === "custom" ? effectiveTo : null,
       });
       setDashboard(data);
     } catch (e) {
@@ -344,6 +349,12 @@ export default function MusicView() {
               <RefreshCw size={11} className={dashLoading ? "animate-spin" : ""} />
               Terapkan
             </button>
+
+            {customRangeReversed && (
+              <span className="text-[11px] text-[var(--color-warning)]">
+                Tanggal ditukar otomatis (Dari &gt; Sampai)
+              </span>
+            )}
           </div>
         )}
 

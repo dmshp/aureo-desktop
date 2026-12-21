@@ -10,6 +10,7 @@ import {
   Monitor,
   RotateCcw,
   RefreshCw,
+  Trash2,
 } from "lucide-react";
 import { useSettingsStore } from "../../stores/settingsStore";
 import { reportError } from "../../lib/errors";
@@ -127,6 +128,7 @@ export default function SettingsView() {
   const [backups, setBackups] = useState<BackupInfo[]>([]);
   const [backupsLoading, setBackupsLoading] = useState(false);
   const [confirmRestorePath, setConfirmRestorePath] = useState<string | null>(null);
+  const [confirmDeletePath, setConfirmDeletePath] = useState<string | null>(null);
   const [restoring, setRestoring] = useState(false);
 
   const [hotkeyDraft, setHotkeyDraft] = useState(settings.hotkey_toggle_notch);
@@ -195,6 +197,20 @@ export default function SettingsView() {
       reportError("Gagal memulihkan database", e);
     } finally {
       setRestoring(false);
+    }
+  };
+
+    const handleDeleteBackup = async (path: string) => {
+    try {
+      await invoke("delete_backup", { path });
+      setConfirmDeletePath(null);
+      await loadBackups();
+      useToastStore.getState().push({
+        title: "Backup dihapus",
+        kind: "success",
+      });
+    } catch (e) {
+      reportError("Gagal menghapus backup", e);
     }
   };
 
@@ -565,15 +581,42 @@ export default function SettingsView() {
                       Batal
                     </button>
                   </div>
+                ) : confirmDeletePath === b.path ? (
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteBackup(b.path)}
+                      className="rounded-[var(--radius-md)] bg-[var(--color-danger)] hover:opacity-90 px-2 py-1 text-[11px] text-white"
+                    >
+                      Ya, hapus
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeletePath(null)}
+                      className="rounded-[var(--radius-md)] border border-[var(--color-border)] px-2 py-1 text-[11px]"
+                    >
+                      Batal
+                    </button>
+                  </div>
                 ) : (
-                  <button
-                    type="button"
-                    onClick={() => setConfirmRestorePath(b.path)}
-                    disabled={restoring}
-                    className="flex items-center gap-1 rounded-[var(--radius-md)] border border-[var(--color-border)] hover:bg-[var(--color-bg-hover)] px-2 py-1 text-[11px] shrink-0 transition-colors"
-                  >
-                    <RotateCcw size={12} /> Restore
-                  </button>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setConfirmRestorePath(b.path)}
+                      disabled={restoring}
+                      className="flex items-center gap-1 rounded-[var(--radius-md)] border border-[var(--color-border)] hover:bg-[var(--color-bg-hover)] px-2 py-1 text-[11px] transition-colors"
+                    >
+                      <RotateCcw size={12} /> Restore
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeletePath(b.path)}
+                      className="flex items-center justify-center rounded-[var(--radius-md)] border border-[var(--color-border)] hover:bg-[var(--color-bg-hover)] p-1.5 text-[var(--color-text-tertiary)] hover:text-[var(--color-danger)] transition-colors"
+                      title="Hapus file backup"
+                    >
+                      <Trash2 size={12} />
+                    </button>
+                  </div>
                 )}
               </div>
             ))}

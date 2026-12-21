@@ -125,8 +125,8 @@ export default function MusicNotchTab() {
             className="p-1.5 rounded-md border opacity-90 hover:opacity-100 ml-0.5"
             title={
               lyricsMode
-                ? "Matikan lirik di compact bar"
-                : "Tampilkan lirik + cover di compact bar"
+                ? "Mode lirik compact bar: ON — klik untuk mematikan (cover + lirik di compact bar)"
+                : "Mode lirik compact bar: OFF — klik untuk mengaktifkan (cover + lirik di compact bar)"
             }
           >
             <AlignLeft size={13} />

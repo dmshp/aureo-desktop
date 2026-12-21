@@ -51,3 +51,23 @@ npm run build       # build frontend production
 - [ ] Range Hari ini / Minggu ini / Bulan ini / Custom mengubah data sesuai rentang.
 - [ ] Top 3 Lagu menampilkan total menit mendengarkan, tanpa angka `x` pemutaran.
 - [ ] Data dashboard tetap tersimpan setelah restart aplikasi.
+
+## Manual QA — v0.1.3 Tambahan
+
+### Reminder & Notifikasi
+- [ ] Deadline to-do lewat menampilkan format `21 Des 2026, 14:59` di toast dan notifikasi Windows.
+- [ ] Tidak muncul huruf `T` mentah.
+
+### Dynamic Notch & Shortcut
+- [ ] Compact pill menampilkan `Aureo` kiri dan jam saja (`18.13`) di kanan, tanpa ikon panah.
+- [ ] Saat expanded, kanan menampilkan tanggal lengkap + jam (`Senin, 21 Des 2026 · 18.13`).
+- [ ] Mode lirik compact aktif: nama aplikasi dan jam/tanggal tersembunyi, diganti cover + baris lirik aktif.
+- [ ] Animasi OFF → equalizer compact bar statis; Animasi ON → beranimasi.
+- [ ] Notch expanded lalu klik aplikasi lain → mengecil (jika tidak di-pin); jika di-pin tetap terbuka.
+- [ ] Saat Notch expanded: `Esc` mengecilkan, `Tab`/`Shift+Tab` pindah tab, `1–4` pilih tab langsung, `Space` di tab Music toggle play/pause.
+- [ ] Shortcut tidak mengganggu saat kursor sedang berada di input (Quick add To-do/Shelf).
+
+### Backup & Dashboard
+- [ ] Tombol hapus backup di Settings menghapus file dari daftar dan folder (dengan konfirmasi).
+- [ ] Listening Dashboard → Custom: isi `Dari` > `Sampai` → muncul indikator "Tanggal ditukar otomatis" dan data tetap tampil benar.
+- [ ] Putar lagu lalu tutup aplikasi via tray *Keluar* → buka lagi, total mendengarkan tetap bertambah sesuai waktu dengar.

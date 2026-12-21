@@ -3,6 +3,22 @@
 
 ```markdown
 # Changelog
+
+## v0.1.3 — Polish UX & Stabilitas Kecil
+
+### Perbaikan
+- Format tanggal reminder to-do dan notifikasi Windows kini ramah dibaca: `21 Des 2026, 14:59`.
+- Dynamic Notch compact bar: tampilan kanan disederhanakan menjadi jam saja (`18.13`) saat berbentuk pil; saat expanded menampilkan tanggal lengkap + jam (`Senin, 21 Des 2026 · 18.13`).
+- Ikon panah (chevron) di compact bar dihapus; klik/hover tetap membuka/menutup Notch.
+- Animasi equalizer di compact bar mengikuti setting `Animasi` di Settings (statis bila animasi dimatikan).
+- Dynamic Notch otomatis mengecil saat window kehilangan fokus (kecuali sedang di-pin).
+- Daftar backup di Settings kini mendukung hapus file backup (dengan konfirmasi) selain restore.
+- Flush waktu mendengarkan terakhir saat aplikasi ditutup agar Listening Dashboard tidak kehilangan beberapa detik terakhir.
+- Cast `update_manifest_url` di Overview dibersihkan; URL manifest tersimpan dan dimuat bertipe aman.
+- Listening Dashboard rentang Custom: jika tanggal `Dari > Sampai`, otomatis ditukar dengan indikator ringan.
+- Shortcut keyboard pada Dynamic Notch saat expanded: `Esc` mengecilkan, `Tab` / `Shift+Tab` atau `1–4` pindah tab, `Space` play/pause di tab Music (diabaikan saat mengetik di input).
+- Tooltip tombol mode lirik diperjelas.
+
 ## v0.1.2 — Dynamic Notch Music Experience & Listening Dashboard
 
 ### Perubahan Dynamic Notch

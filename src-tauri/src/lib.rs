@@ -167,6 +167,7 @@ pub fn run() {
             commands::backup_database,
             commands::list_backups,
             commands::restore_database,
+            commands::delete_backup,
             focus::focus_get_state,
             focus::focus_start,
             focus::focus_pause,
@@ -207,6 +208,14 @@ pub fn run() {
             system::system_get_status,
             system::check_update,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|app_handle, event| {
+            if matches!(
+                event,
+                tauri::RunEvent::ExitRequested { .. } | tauri::RunEvent::Exit
+            ) {
+                media::flush_on_exit(app_handle);
+            }
+        });
 }

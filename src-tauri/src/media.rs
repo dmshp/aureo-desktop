@@ -13,6 +13,7 @@ use windows::Media::Control::{
 };
 use windows::Storage::Streams::{DataReader, IInputStream};
 use windows::Win32::System::Com::{CoInitializeEx, COINIT_MULTITHREADED};
+use std::sync::Arc;
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct MediaState {
@@ -87,9 +88,23 @@ pub fn now_ms() -> i64 {
         .unwrap_or(0)
 }
 
+#[derive(Default)]
+pub struct MediaPending {
+    pub state: Mutex<(Option<i64>, i64)>,
+}
+
+fn sync_pending(p: &MediaPending, id: Option<i64>, ms: i64) {
+    if let Ok(mut guard) = p.state.lock() {
+        *guard = (id, ms);
+    }
+}
+
 pub fn spawn_worker(app: AppHandle) {
     let (tx, rx) = mpsc::channel::<MediaCommand>();
     app.manage(MediaHandle(tx));
+
+    let pending_arc = Arc::new(MediaPending::default());
+    app.manage(pending_arc.clone());
 
     std::thread::spawn(move || {
         unsafe {
@@ -145,6 +160,11 @@ pub fn spawn_worker(app: AppHandle) {
                                     );
                                     last_history_key = Some(key);
                                     current_history_id = record_history(&app, &state);
+                                    sync_pending(
+                                        &pending_arc,
+                                        current_history_id,
+                                        pending_listened_ms,
+                                    );
                                 }
 
                                 if state.is_playing {
@@ -168,6 +188,7 @@ pub fn spawn_worker(app: AppHandle) {
                                         state.duration_ms,
                                     );
                                 }
+
                             }
                         }
                     } else {
@@ -179,6 +200,7 @@ pub fn spawn_worker(app: AppHandle) {
                         );
                         current_history_id = None;
                         last_history_key = None;
+                        sync_pending(&pending_arc, None, 0);
                     }
 
                     let changed = match &last_emitted {
@@ -208,6 +230,7 @@ pub fn spawn_worker(app: AppHandle) {
                     );
                     current_history_id = None;
                     last_history_key = None;
+                    sync_pending(&pending_arc, None, 0);
 
                     let unavailable = MediaState::default();
                     let changed = last_emitted
@@ -590,4 +613,37 @@ pub fn music_dashboard_get(
         unique_songs,
         top_songs,
     })
+}
+
+pub fn flush_on_exit(app: &AppHandle) {
+    let pending_arc = match app.try_state::<Arc<MediaPending>>() {
+        Some(s) => s.inner().clone(),
+        None => return,
+    };
+
+    let (id, pending) = match pending_arc.state.lock() {
+        Ok(g) => *g,
+        Err(_) => return,
+    };
+
+    if pending <= 0 {
+        return;
+    }
+
+    let Some(hid) = id else {
+        return;
+    };
+
+    if let Some(db) = app.try_state::<Mutex<Connection>>() {
+        if let Ok(conn) = db.lock() {
+            let _ = conn.execute(
+                "UPDATE music_history SET listened_ms = listened_ms + ?1 WHERE id = ?2",
+                params![pending, hid],
+            );
+        }
+    }
+
+    if let Ok(mut g) = pending_arc.state.lock() {
+        g.1 = 0;
+    }
 }

@@ -13,7 +13,45 @@ pub struct DueTodoPayload {
 }
 
 fn format_deadline_for_display(dl: &str) -> String {
-    dl.replace('T', " ").trim().to_string()
+    let s = dl.replace('T', " ").trim().to_string();
+    let parts: Vec<&str> = s.split_whitespace().collect();
+    if parts.is_empty() {
+        return s;
+    }
+
+    let date_part = parts[0];
+    let time_part = parts.get(1).copied().unwrap_or("");
+    let date_bits: Vec<&str> = date_part.split('-').collect();
+
+    if date_bits.len() == 3 {
+        let year = date_bits[0];
+        let month: u32 = date_bits[1].parse().unwrap_or(0);
+        let day: u32 = date_bits[2].parse().unwrap_or(0);
+
+        let month_names = [
+            "Jan", "Feb", "Mar", "Apr", "Mei", "Jun",
+            "Jul", "Agu", "Sep", "Okt", "Nov", "Des",
+        ];
+        let m = if (1..=12).contains(&month) {
+            month_names[(month - 1) as usize]
+        } else {
+            date_bits[1]
+        };
+
+        let day_str = if day > 0 {
+            format!("{}", day)
+        } else {
+            date_bits[2].to_string()
+        };
+
+        if !time_part.is_empty() {
+            let time_short: String = time_part.chars().take(5).collect();
+            return format!("{} {} {}, {}", day_str, m, year, time_short);
+        }
+        return format!("{} {} {}", day_str, m, year);
+    }
+
+    s
 }
 
 pub fn spawn_worker(app: AppHandle) {

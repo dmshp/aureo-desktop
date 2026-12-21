@@ -34,9 +34,7 @@ export default function SystemOverview() {
 
   const { settings, set } = useSettingsStore();
   const [currentVersion, setCurrentVersion] = useState("0.1.0");
-  const [updateUrl, setUpdateUrl] = useState(
-    (settings as unknown as Record<string, string>).update_manifest_url ?? ""
-  );
+  const [updateUrl, setUpdateUrl] = useState(settings.update_manifest_url ?? "");
   const [checking, setChecking] = useState(false);
   const [updateResult, setUpdateResult] = useState<UpdateCheckResult | null>(null);
 
@@ -69,8 +67,7 @@ export default function SystemOverview() {
     setUpdateResult(null);
     try {
       if (updateUrl.trim()) {
-        // simpan ke DB agar persisten
-        await set("update_manifest_url" as never, updateUrl.trim() as never);
+        await set("update_manifest_url", updateUrl.trim());
       }
       const res = await checkUpdate(updateUrl.trim() || null);
       setUpdateResult(res);
