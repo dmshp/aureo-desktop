@@ -1,10 +1,23 @@
 import { useMemo, useState } from "react";
-import { Plus, Trash2, Pencil, Check, X, Flag, Calendar, Tag } from "lucide-react";
+import type { FormEvent } from "react";
+import {
+  Plus,
+  Trash2,
+  Pencil,
+  Check,
+  X,
+  Flag,
+  Calendar,
+  Tag,
+  CheckSquare,
+} from "lucide-react";
 import { useTodoStore } from "../../stores/todoStore";
 import type { Todo } from "../../lib/todo";
+import PageHeader from "../../components/PageHeader";
+import EmptyState from "../../components/EmptyState";
 
 const PRIORITY_LABELS = ["Rendah", "Sedang", "Tinggi"];
-const PRIORITY_COLORS = ["#6b7280", "#f59e0b", "#ef4444"];
+const PRIORITY_COLORS = ["#8b86a8", "#d99a2b", "#e05d6f"];
 
 function formatDeadline(dl: string | null): string | null {
   if (!dl) return null;
@@ -25,8 +38,17 @@ function isOverdue(t: Todo): boolean {
 }
 
 export default function TodoView() {
-  const { todos, categories, create, update, toggle, remove, clearCompleted, addCategory, removeCategory } =
-    useTodoStore();
+  const {
+    todos,
+    categories,
+    create,
+    update,
+    toggle,
+    remove,
+    clearCompleted,
+    addCategory,
+    removeCategory,
+  } = useTodoStore();
 
   const [title, setTitle] = useState("");
   const [desc, setDesc] = useState("");
@@ -58,7 +80,7 @@ export default function TodoView() {
     });
   }, [todos, filter, catFilter]);
 
-  const handleAdd = async (e: React.FormEvent) => {
+  const handleAdd = async (e: FormEvent) => {
     e.preventDefault();
     if (!title.trim()) return;
     await create({
@@ -98,7 +120,7 @@ export default function TodoView() {
     setEditingId(null);
   };
 
-  const handleAddCategory = async (e: React.FormEvent) => {
+  const handleAddCategory = async (e: FormEvent) => {
     e.preventDefault();
     if (!newCategory.trim()) return;
     await addCategory(newCategory.trim());
@@ -107,39 +129,35 @@ export default function TodoView() {
 
   return (
     <div className="max-w-4xl">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h2 className="text-2xl font-semibold tracking-tight">To-do List</h2>
-          <p className="text-sm text-[var(--color-text-secondary)] mt-1">
-            {activeCount} aktif · {doneCount} selesai · tersimpan permanen di SQLite
-          </p>
-        </div>
-        {doneCount > 0 && (
-          <button
-            onClick={() => clearCompleted()}
-            className="text-xs text-[var(--color-text-secondary)] hover:text-[var(--color-danger)] border border-[var(--color-border)] rounded-[var(--radius-md)] px-3 py-1.5 transition-colors"
-          >
-            Hapus yang selesai
-          </button>
-        )}
-      </div>
+      <PageHeader
+        title="To-do List"
+        description={`${activeCount} aktif · ${doneCount} selesai · tersimpan permanen di SQLite`}
+        icon={CheckSquare}
+        actions={
+          doneCount > 0 ? (
+            <button
+              onClick={() => clearCompleted()}
+              className="aureo-btn aureo-btn-ghost hover:text-[var(--color-danger)]"
+            >
+              Hapus yang selesai
+            </button>
+          ) : undefined
+        }
+      />
 
       {/* Add form */}
-      <form
-        onSubmit={handleAdd}
-        className="mt-5 rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-bg-secondary)] p-4 space-y-3"
-      >
+      <form onSubmit={handleAdd} className="mt-5 aureo-card p-4 space-y-3">
         <div className="flex gap-2">
           <input
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="Tambah tugas baru…"
-            className="flex-1 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-tertiary)] px-3 py-2 text-sm outline-none focus:border-[var(--color-accent)]"
+            className="aureo-input flex-1 text-sm"
           />
           <button
             type="submit"
             disabled={!title.trim()}
-            className="flex items-center gap-1.5 rounded-[var(--radius-md)] bg-[var(--color-accent)] hover:bg-[var(--color-accent-hover)] disabled:opacity-50 px-4 py-2 text-sm font-medium text-white transition-colors"
+            className="aureo-btn aureo-btn-primary"
           >
             <Plus size={15} /> Tambah
           </button>
@@ -150,12 +168,12 @@ export default function TodoView() {
             value={desc}
             onChange={(e) => setDesc(e.target.value)}
             placeholder="Deskripsi (opsional)"
-            className="sm:col-span-2 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-tertiary)] px-3 py-1.5 text-xs outline-none focus:border-[var(--color-accent)]"
+            className="aureo-input sm:col-span-2 text-xs"
           />
           <select
             value={priority}
             onChange={(e) => setPriority(Number(e.target.value))}
-            className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-tertiary)] px-2.5 py-1.5 text-xs outline-none focus:border-[var(--color-accent)]"
+            className="aureo-input text-xs"
           >
             {PRIORITY_LABELS.map((l, i) => (
               <option key={i} value={i}>
@@ -166,7 +184,7 @@ export default function TodoView() {
           <select
             value={categoryId}
             onChange={(e) => setCategoryId(e.target.value)}
-            className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-tertiary)] px-2.5 py-1.5 text-xs outline-none focus:border-[var(--color-accent)]"
+            className="aureo-input text-xs"
           >
             <option value="">Tanpa kategori</option>
             {categories.map((c) => (
@@ -177,13 +195,13 @@ export default function TodoView() {
           </select>
         </div>
 
-        <div className="flex items-center gap-2 text-xs text-[var(--color-text-secondary)]">
+        <div className="flex items-center gap-2 text-xs text-[var(--color-text-secondary)] flex-wrap">
           <Calendar size={13} />
           <input
             type="datetime-local"
             value={deadline}
             onChange={(e) => setDeadline(e.target.value)}
-            className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-tertiary)] px-2.5 py-1 text-xs outline-none focus:border-[var(--color-accent)]"
+            className="aureo-input text-xs py-1"
           />
           {deadline && (
             <button
@@ -209,10 +227,10 @@ export default function TodoView() {
           <button
             key={f.id}
             onClick={() => setFilter(f.id)}
-            className={`px-3 py-1.5 rounded-[var(--radius-md)] text-xs transition-colors ${
+            className={`px-3 py-1.5 rounded-[var(--radius-md)] text-xs transition-colors border ${
               filter === f.id
-                ? "bg-[var(--color-bg-tertiary)] text-[var(--color-text-primary)]"
-                : "text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-secondary)]"
+                ? "bg-[var(--color-bg-tertiary)] border-[var(--color-border-strong)] text-[var(--color-text-primary)]"
+                : "border-transparent text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-secondary)]"
             }`}
           >
             {f.label}
@@ -222,7 +240,7 @@ export default function TodoView() {
         <select
           value={catFilter}
           onChange={(e) => setCatFilter(e.target.value)}
-          className="ml-auto rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-secondary)] px-2.5 py-1.5 text-xs outline-none"
+          className="aureo-input ml-auto text-xs py-1"
         >
           <option value="">Semua kategori</option>
           {categories.map((c) => (
@@ -236,11 +254,19 @@ export default function TodoView() {
       {/* List */}
       <div className="mt-4 space-y-2">
         {visible.length === 0 && (
-          <div className="rounded-[var(--radius-xl)] border border-dashed border-[var(--color-border)] p-8 text-center text-sm text-[var(--color-text-tertiary)]">
-            {todos.length === 0
-              ? "Belum ada tugas. Tambahkan tugas pertama di atas."
-              : "Tidak ada tugas yang cocok dengan filter."}
-          </div>
+          <EmptyState
+            icon={CheckSquare}
+            title={
+              todos.length === 0
+                ? "Belum ada tugas"
+                : "Tidak ada tugas yang cocok dengan filter"
+            }
+            description={
+              todos.length === 0
+                ? "Tambahkan tugas pertama di atas untuk mulai mengatur pekerjaan."
+                : "Coba ubah filter status atau kategori."
+            }
+          />
         )}
 
         {visible.map((t) => {
@@ -251,26 +277,26 @@ export default function TodoView() {
           return (
             <div
               key={t.id}
-              className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-bg-secondary)] px-4 py-3"
+              className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-bg-secondary)] px-4 py-3 hover:border-[var(--color-border-strong)] transition-colors"
             >
               {isEditing ? (
                 <div className="space-y-2.5">
                   <input
                     value={editTitle}
                     onChange={(e) => setEditTitle(e.target.value)}
-                    className="w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-tertiary)] px-3 py-1.5 text-sm outline-none focus:border-[var(--color-accent)]"
+                    className="aureo-input w-full text-sm"
                   />
                   <input
                     value={editDesc}
                     onChange={(e) => setEditDesc(e.target.value)}
                     placeholder="Deskripsi"
-                    className="w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-tertiary)] px-3 py-1.5 text-xs outline-none focus:border-[var(--color-accent)]"
+                    className="aureo-input w-full text-xs"
                   />
                   <div className="flex flex-wrap items-center gap-2">
                     <select
                       value={editPriority}
                       onChange={(e) => setEditPriority(Number(e.target.value))}
-                      className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-tertiary)] px-2 py-1 text-xs"
+                      className="aureo-input text-xs py-1"
                     >
                       {PRIORITY_LABELS.map((l, i) => (
                         <option key={i} value={i}>
@@ -281,7 +307,7 @@ export default function TodoView() {
                     <select
                       value={editCategoryId}
                       onChange={(e) => setEditCategoryId(e.target.value)}
-                      className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-tertiary)] px-2 py-1 text-xs"
+                      className="aureo-input text-xs py-1"
                     >
                       <option value="">Tanpa kategori</option>
                       {categories.map((c) => (
@@ -294,18 +320,18 @@ export default function TodoView() {
                       type="datetime-local"
                       value={editDeadline}
                       onChange={(e) => setEditDeadline(e.target.value)}
-                      className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-tertiary)] px-2 py-1 text-xs"
+                      className="aureo-input text-xs py-1"
                     />
                     <div className="ml-auto flex items-center gap-1.5">
                       <button
                         onClick={() => saveEdit(t)}
-                        className="flex items-center gap-1 rounded-[var(--radius-md)] bg-[var(--color-accent)] hover:bg-[var(--color-accent-hover)] px-2.5 py-1.5 text-xs text-white"
+                        className="aureo-btn aureo-btn-primary py-1.5"
                       >
                         <Check size={13} /> Simpan
                       </button>
                       <button
                         onClick={() => setEditingId(null)}
-                        className="flex items-center gap-1 rounded-[var(--radius-md)] border border-[var(--color-border)] px-2.5 py-1.5 text-xs"
+                        className="aureo-btn aureo-btn-secondary py-1.5"
                       >
                         <X size={13} /> Batal
                       </button>
@@ -316,7 +342,7 @@ export default function TodoView() {
                 <div className="flex items-start gap-3">
                   <button
                     onClick={() => toggle(t.id, !t.done)}
-                    className={`mt-0.5 w-4.5 h-4.5 min-w-[18px] min-h-[18px] rounded-[5px] border flex items-center justify-center transition-colors ${
+                    className={`mt-0.5 w-[18px] h-[18px] min-w-[18px] rounded-[5px] border flex items-center justify-center transition-colors ${
                       t.done
                         ? "bg-[var(--color-accent)] border-[var(--color-accent)] text-white"
                         : "border-[var(--color-border-strong)] hover:border-[var(--color-accent)]"
@@ -340,14 +366,16 @@ export default function TodoView() {
 
                       <span
                         className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-medium text-white"
-                        style={{ backgroundColor: PRIORITY_COLORS[t.priority] ?? PRIORITY_COLORS[0] }}
+                        style={{
+                          backgroundColor: PRIORITY_COLORS[t.priority] ?? PRIORITY_COLORS[0],
+                        }}
                       >
                         <Flag size={9} />
                         {PRIORITY_LABELS[t.priority] ?? "Rendah"}
                       </span>
 
                       {t.category_name && (
-                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] bg-[var(--color-bg-tertiary)] text-[var(--color-text-secondary)]">
+                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] bg-[var(--color-bg-tertiary)] border border-[var(--color-border)] text-[var(--color-text-secondary)]">
                           <Tag size={9} />
                           {t.category_name}
                         </span>
@@ -375,17 +403,17 @@ export default function TodoView() {
                     )}
                   </div>
 
-                  <div className="flex items-center gap-1 shrink-0">
+                  <div className="flex items-center gap-0.5 shrink-0">
                     <button
                       onClick={() => startEdit(t)}
-                      className="p-1.5 rounded-[var(--radius-md)] text-[var(--color-text-tertiary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-hover)] transition-colors"
+                      className="aureo-icon-btn"
                       title="Edit"
                     >
                       <Pencil size={14} />
                     </button>
                     <button
                       onClick={() => remove(t.id)}
-                      className="p-1.5 rounded-[var(--radius-md)] text-[var(--color-text-tertiary)] hover:text-[var(--color-danger)] hover:bg-[var(--color-bg-hover)] transition-colors"
+                      className="aureo-icon-btn aureo-icon-btn-danger"
                       title="Hapus"
                     >
                       <Trash2 size={14} />
@@ -399,10 +427,8 @@ export default function TodoView() {
       </div>
 
       {/* Categories manager */}
-      <section className="mt-8 rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-bg-secondary)] p-4">
-        <h3 className="text-xs uppercase tracking-wider text-[var(--color-text-tertiary)]">
-          Kategori
-        </h3>
+      <section className="mt-8 aureo-card p-4">
+        <h3 className="aureo-section-title">Kategori</h3>
         <div className="mt-3 flex flex-wrap gap-2">
           {categories.length === 0 && (
             <span className="text-xs text-[var(--color-text-tertiary)]">
@@ -430,12 +456,12 @@ export default function TodoView() {
             value={newCategory}
             onChange={(e) => setNewCategory(e.target.value)}
             placeholder="Kategori baru…"
-            className="flex-1 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-tertiary)] px-3 py-1.5 text-xs outline-none focus:border-[var(--color-accent)]"
+            className="aureo-input flex-1 text-xs py-1"
           />
           <button
             type="submit"
             disabled={!newCategory.trim()}
-            className="rounded-[var(--radius-md)] border border-[var(--color-border)] hover:bg-[var(--color-bg-hover)] disabled:opacity-50 px-3 py-1.5 text-xs transition-colors"
+            className="aureo-btn aureo-btn-secondary py-1"
           >
             Tambah
           </button>

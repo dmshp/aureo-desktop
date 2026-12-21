@@ -21,6 +21,8 @@ export interface AureoSettings {
   notch_compact_lyrics_width: number;
   notch_lyrics_height: number;
   lyrics_offset_ms: number;
+  notch_corner_radius: number;
+  notch_docked_flare: number;
 }
 
 export const DEFAULT_SETTINGS: AureoSettings = {
@@ -41,6 +43,8 @@ export const DEFAULT_SETTINGS: AureoSettings = {
   notch_compact_lyrics_width: 420,
   notch_lyrics_height: 340,
   lyrics_offset_ms: 0,
+  notch_corner_radius: 22,
+  notch_docked_flare: 12,
 };
 
 interface SettingsState {

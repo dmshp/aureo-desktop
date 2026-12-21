@@ -1,12 +1,13 @@
-import { Play, Pause, RotateCcw, SkipForward, Timer } from "lucide-react";
-import {
-  useFocusStore,
-} from "../../stores/focusStore";
+import { Play, Pause, RotateCcw, SkipForward, Timer, History } from "lucide-react";
+import { useFocusStore } from "../../stores/focusStore";
 import {
   computeRemainingMs,
   formatMs,
   type FocusMode,
 } from "../../lib/focus";
+import PageHeader from "../../components/PageHeader";
+import EmptyState from "../../components/EmptyState";
+import NumberStepper from "../../components/NumberStepper";
 
 const MODE_LABELS: Record<FocusMode, string> = {
   work: "Fokus",
@@ -16,19 +17,17 @@ const MODE_LABELS: Record<FocusMode, string> = {
 };
 
 const MODE_COLORS: Record<FocusMode, string> = {
-  work: "#6366f1",
-  short_break: "#22c55e",
-  long_break: "#3b82f6",
-  countdown: "#f59e0b",
+  work: "#6061b6",
+  short_break: "#3bb98d",
+  long_break: "#4b6fd6",
+  countdown: "#d99a2b",
 };
 
 function StatCard({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-bg-secondary)] px-4 py-3">
-      <p className="text-[11px] uppercase tracking-wider text-[var(--color-text-tertiary)]">
-        {label}
-      </p>
-      <p className="text-xl font-semibold mt-1 font-mono">{value}</p>
+    <div className="aureo-card-subtle px-4 py-3">
+      <p className="aureo-section-title">{label}</p>
+      <p className="text-lg font-semibold mt-1 font-mono tabular-nums">{value}</p>
     </div>
   );
 }
@@ -51,24 +50,17 @@ function NumberField({
   disabled?: boolean;
 }) {
   return (
-    <label className="flex items-center justify-between gap-3 py-2">
+    <div className="flex items-center justify-between gap-3 py-2.5">
       <span className="text-sm text-[var(--color-text-secondary)]">{label}</span>
-      <div className="flex items-center gap-1.5">
-        <input
-          type="number"
-          value={value}
-          min={min}
-          max={max}
-          disabled={disabled}
-          onChange={(e) => {
-            const n = Number(e.target.value);
-            if (Number.isFinite(n)) onChange(Math.min(max, Math.max(min, Math.round(n))));
-          }}
-          className="w-20 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-tertiary)] px-2 py-1 text-sm font-mono outline-none focus:border-[var(--color-accent)] disabled:opacity-50"
-        />
-        <span className="text-xs text-[var(--color-text-tertiary)] w-8">{suffix}</span>
-      </div>
-    </label>
+      <NumberStepper
+        value={value}
+        min={min}
+        max={max}
+        suffix={suffix}
+        disabled={disabled}
+        onChange={onChange}
+      />
+    </div>
   );
 }
 
@@ -118,24 +110,25 @@ export default function FocusView() {
 
   return (
     <div className="max-w-5xl">
-      <h2 className="text-2xl font-semibold tracking-tight">Focus Timer</h2>
-      <p className="text-sm text-[var(--color-text-secondary)] mt-1">
-        Pomodoro & countdown berbasis timestamp absolut — tetap akurat saat window tidak aktif atau komputer sleep/resume.
-      </p>
+      <PageHeader
+        title="Focus Timer"
+        description="Pomodoro & countdown berbasis timestamp absolut — tetap akurat saat window tidak aktif atau komputer sleep/resume."
+        icon={Timer}
+      />
 
       <div className="mt-6 grid grid-cols-1 lg:grid-cols-[1.1fr_0.9fr] gap-6">
         {/* Timer card */}
-        <section className="rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-bg-secondary)] p-6 flex flex-col items-center">
+        <section className="aureo-card p-6 flex flex-col items-center">
           {/* Mode selector */}
           <div className="flex flex-wrap items-center justify-center gap-1.5">
             {(Object.keys(MODE_LABELS) as FocusMode[]).map((m) => (
               <button
                 key={m}
                 onClick={() => setMode(m)}
-                className={`px-3 py-1.5 rounded-[var(--radius-md)] text-xs font-medium transition-colors ${
+                className={`px-3 py-1.5 rounded-[var(--radius-md)] text-xs font-medium transition-colors border ${
                   state.mode === m
-                    ? "text-white"
-                    : "text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-hover)]"
+                    ? "text-white border-transparent"
+                    : "text-[var(--color-text-secondary)] border-transparent hover:bg-[var(--color-bg-hover)]"
                 }`}
                 style={state.mode === m ? { backgroundColor: MODE_COLORS[m] } : undefined}
               >
@@ -169,7 +162,7 @@ export default function FocusView() {
               />
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center">
-              <span className="text-[44px] font-mono font-semibold tracking-tight leading-none">
+              <span className="text-[44px] font-mono font-semibold tracking-tight leading-none tabular-nums">
                 {formatMs(remaining)}
               </span>
               <span className="text-xs text-[var(--color-text-tertiary)] mt-2 uppercase tracking-wider">
@@ -186,27 +179,22 @@ export default function FocusView() {
           {state.mode === "countdown" && state.status === "idle" && (
             <div className="mt-4 flex items-center gap-2 text-xs text-[var(--color-text-secondary)]">
               <span>Durasi countdown:</span>
-              <input
-                type="number"
+              <NumberStepper
+                value={state.countdown_min}
                 min={1}
                 max={240}
-                value={state.countdown_min}
-                onChange={(e) => {
-                  const n = Number(e.target.value);
-                  if (Number.isFinite(n)) updateConfig({ countdownMin: Math.max(1, Math.min(240, Math.round(n))) });
-                }}
-                className="w-16 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-tertiary)] px-2 py-1 font-mono text-center outline-none focus:border-[var(--color-accent)]"
+                suffix="menit"
+                onChange={(v) => updateConfig({ countdownMin: v })}
               />
-              <span>menit</span>
             </div>
           )}
 
           {/* Controls */}
-          <div className="mt-6 flex items-center gap-2">
+          <div className="mt-6 flex items-center gap-2 flex-wrap justify-center">
             {state.status === "idle" && (
               <button
                 onClick={() => start(state.mode)}
-                className="flex items-center gap-2 rounded-[var(--radius-md)] bg-[var(--color-accent)] hover:bg-[var(--color-accent-hover)] px-4 py-2 text-sm font-medium text-white transition-colors"
+                className="aureo-btn aureo-btn-primary"
               >
                 <Play size={15} /> Mulai
               </button>
@@ -214,16 +202,10 @@ export default function FocusView() {
 
             {state.status === "running" && (
               <>
-                <button
-                  onClick={pause}
-                  className="flex items-center gap-2 rounded-[var(--radius-md)] bg-[var(--color-accent)] hover:bg-[var(--color-accent-hover)] px-4 py-2 text-sm font-medium text-white transition-colors"
-                >
+                <button onClick={pause} className="aureo-btn aureo-btn-primary">
                   <Pause size={15} /> Jeda
                 </button>
-                <button
-                  onClick={skip}
-                  className="flex items-center gap-2 rounded-[var(--radius-md)] border border-[var(--color-border)] hover:bg-[var(--color-bg-hover)] px-3 py-2 text-sm transition-colors"
-                >
+                <button onClick={skip} className="aureo-btn aureo-btn-secondary">
                   <SkipForward size={15} /> Lewati
                 </button>
               </>
@@ -231,26 +213,17 @@ export default function FocusView() {
 
             {state.status === "paused" && (
               <>
-                <button
-                  onClick={resume}
-                  className="flex items-center gap-2 rounded-[var(--radius-md)] bg-[var(--color-accent)] hover:bg-[var(--color-accent-hover)] px-4 py-2 text-sm font-medium text-white transition-colors"
-                >
+                <button onClick={resume} className="aureo-btn aureo-btn-primary">
                   <Play size={15} /> Lanjut
                 </button>
-                <button
-                  onClick={skip}
-                  className="flex items-center gap-2 rounded-[var(--radius-md)] border border-[var(--color-border)] hover:bg-[var(--color-bg-hover)] px-3 py-2 text-sm transition-colors"
-                >
+                <button onClick={skip} className="aureo-btn aureo-btn-secondary">
                   <SkipForward size={15} /> Lewati
                 </button>
               </>
             )}
 
             {isActive && (
-              <button
-                onClick={() => reset()}
-                className="flex items-center gap-2 rounded-[var(--radius-md)] border border-[var(--color-border)] hover:bg-[var(--color-bg-hover)] px-3 py-2 text-sm transition-colors"
-              >
+              <button onClick={() => reset()} className="aureo-btn aureo-btn-secondary">
                 <RotateCcw size={15} /> Reset
               </button>
             )}
@@ -269,10 +242,8 @@ export default function FocusView() {
         {/* Right column: config + stats */}
         <div className="flex flex-col gap-6">
           {/* Config */}
-          <section className="rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-bg-secondary)] p-5">
-            <h3 className="text-xs uppercase tracking-wider text-[var(--color-text-tertiary)]">
-              Konfigurasi Durasi
-            </h3>
+          <section className="aureo-card p-5">
+            <h3 className="aureo-section-title">Konfigurasi Durasi</h3>
             <div className="mt-2 divide-y divide-[var(--color-border)]">
               <NumberField
                 label="Fokus"
@@ -345,23 +316,22 @@ export default function FocusView() {
           </section>
 
           {/* Stats */}
-          <section className="rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-bg-secondary)] p-5">
-            <h3 className="text-xs uppercase tracking-wider text-[var(--color-text-tertiary)]">
-              Statistik Sesi
-            </h3>
+          <section className="aureo-card p-5">
+            <h3 className="aureo-section-title">Statistik Sesi</h3>
             <div className="mt-3 grid grid-cols-2 gap-2.5">
               <StatCard
                 label="Hari ini"
-                value={`${stats?.today_completed ?? 0} sesi · ${Math.round((stats?.today_focus_seconds ?? 0) / 60)}m`}
+                value={`${stats?.today_completed ?? 0} sesi · ${Math.round(
+                  (stats?.today_focus_seconds ?? 0) / 60
+                )}m`}
               />
               <StatCard
                 label="7 hari"
-                value={`${stats?.week_completed ?? 0} sesi · ${Math.round((stats?.week_focus_seconds ?? 0) / 60)}m`}
+                value={`${stats?.week_completed ?? 0} sesi · ${Math.round(
+                  (stats?.week_focus_seconds ?? 0) / 60
+                )}m`}
               />
-              <StatCard
-                label="Total sesi"
-                value={`${stats?.total_completed ?? 0} sesi`}
-              />
+              <StatCard label="Total sesi" value={`${stats?.total_completed ?? 0} sesi`} />
               <StatCard
                 label="Total fokus"
                 value={`${Math.round((stats?.total_focus_seconds ?? 0) / 60)} menit`}
@@ -369,45 +339,54 @@ export default function FocusView() {
             </div>
 
             <div className="mt-4">
-              <p className="text-[11px] uppercase tracking-wider text-[var(--color-text-tertiary)] mb-2">
-                Riwayat terakhir
+              <p className="aureo-section-title flex items-center gap-1.5 mb-2">
+                <History size={12} /> Riwayat terakhir
               </p>
-              <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
-                {(stats?.recent_sessions ?? []).length === 0 && (
-                  <p className="text-xs text-[var(--color-text-tertiary)]">
-                    Belum ada sesi tercatat.
-                  </p>
-                )}
-                {(stats?.recent_sessions ?? []).map((s) => (
-                  <div
-                    key={s.id}
-                    className="flex items-center justify-between text-xs py-1.5 px-2 rounded-[var(--radius-md)] bg-[var(--color-bg-tertiary)]"
-                  >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span
-                        className="w-1.5 h-1.5 rounded-full shrink-0"
-                        style={{
-                          backgroundColor:
-                            MODE_COLORS[(s.mode as FocusMode) ?? "work"] ?? "#6366f1",
-                        }}
-                      />
-                      <span className="truncate">{MODE_LABELS[(s.mode as FocusMode) ?? "work"] ?? s.mode}</span>
+
+              {(stats?.recent_sessions ?? []).length === 0 ? (
+                <EmptyState
+                  compact
+                  icon={History}
+                  title="Belum ada sesi tercatat"
+                  description="Selesaikan sesi fokus untuk melihat riwayat di sini."
+                />
+              ) : (
+                <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+                  {(stats?.recent_sessions ?? []).map((s) => (
+                    <div
+                      key={s.id}
+                      className="flex items-center justify-between text-xs py-2 px-2.5 rounded-[var(--radius-md)] bg-[var(--color-bg-tertiary)] border border-[var(--color-border)]"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span
+                          className="w-1.5 h-1.5 rounded-full shrink-0"
+                          style={{
+                            backgroundColor:
+                              MODE_COLORS[(s.mode as FocusMode) ?? "work"] ?? "#6061b6",
+                          }}
+                        />
+                        <span className="truncate">
+                          {MODE_LABELS[(s.mode as FocusMode) ?? "work"] ?? s.mode}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0 text-[var(--color-text-secondary)]">
+                        <span className="font-mono tabular-nums">
+                          {Math.round(s.duration_seconds / 60)}m
+                        </span>
+                        <span
+                          className={
+                            s.completed
+                              ? "text-[var(--color-success)]"
+                              : "text-[var(--color-text-tertiary)]"
+                          }
+                        >
+                          {s.completed ? "selesai" : "dihentikan"}
+                        </span>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2 shrink-0 text-[var(--color-text-secondary)]">
-                      <span className="font-mono">{Math.round(s.duration_seconds / 60)}m</span>
-                      <span
-                        className={
-                          s.completed
-                            ? "text-[var(--color-success)]"
-                            : "text-[var(--color-text-tertiary)]"
-                        }
-                      >
-                        {s.completed ? "selesai" : "dihentikan"}
-                      </span>
-                    </div>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              )}
             </div>
           </section>
         </div>

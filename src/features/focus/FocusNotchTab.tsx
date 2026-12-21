@@ -28,9 +28,15 @@ export default function FocusNotchTab() {
   const pct = Math.min(100, Math.max(0, ((total - remaining) / total) * 100));
   const color = COLORS[state.mode];
 
-  const borderColor = isLight ? "rgba(0,0,0,0.12)" : "rgba(255,255,255,0.12)";
-  const mutedBg = isLight ? "rgba(0,0,0,0.05)" : "rgba(255,255,255,0.07)";
-  const activeBg = isLight ? "rgba(0,0,0,0.10)" : "rgba(255,255,255,0.16)";
+  const borderColor = isLight
+    ? "rgba(0, 16, 91, 0.12)"
+    : "rgba(201, 181, 224, 0.14)";
+  const mutedBg = isLight
+    ? "rgba(0, 16, 91, 0.05)"
+    : "rgba(201, 181, 224, 0.08)";
+  const activeBg = isLight
+    ? "rgba(96, 97, 182, 0.14)"
+    : "rgba(96, 97, 182, 0.30)";
 
   return (
     <div className="h-full flex flex-col justify-between gap-2">

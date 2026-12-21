@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import type { FormEvent } from "react";
 import {
   ChevronLeft,
   ChevronRight,
@@ -14,6 +15,7 @@ import { useTodoStore } from "../../stores/todoStore";
 import { useNoteStore } from "../../stores/noteStore";
 import type { Todo } from "../../lib/todo";
 import type { Note } from "../../lib/notes";
+import PageHeader from "../../components/PageHeader";
 
 function toDateKey(d: Date): string {
   const y = d.getFullYear();
@@ -35,7 +37,7 @@ function NoteEditor({
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
 
-  const submit = async (e: React.FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!content.trim()) return;
     await create(title.trim() || null, content.trim(), noteDate);
@@ -45,32 +47,35 @@ function NoteEditor({
   };
 
   return (
-    <form onSubmit={submit} className="mt-2 space-y-2 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-tertiary)] p-3">
+    <form
+      onSubmit={submit}
+      className="mt-2 space-y-2 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-tertiary)] p-3"
+    >
       <input
         value={title}
         onChange={(e) => setTitle(e.target.value)}
         placeholder="Judul (opsional)"
-        className="w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-secondary)] px-2.5 py-1.5 text-xs outline-none focus:border-[var(--color-accent)]"
+        className="aureo-input w-full text-xs py-1"
       />
       <textarea
         value={content}
         onChange={(e) => setContent(e.target.value)}
         placeholder="Tulis catatan cepat…"
         rows={3}
-        className="w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-secondary)] px-2.5 py-1.5 text-xs outline-none focus:border-[var(--color-accent)] resize-none"
+        className="aureo-input w-full text-xs py-1 resize-none"
       />
       <div className="flex items-center gap-2">
         <button
           type="submit"
           disabled={!content.trim()}
-          className="rounded-[var(--radius-md)] bg-[var(--color-accent)] hover:bg-[var(--color-accent-hover)] disabled:opacity-50 px-3 py-1 text-xs font-medium text-white"
+          className="aureo-btn aureo-btn-primary py-1"
         >
           Simpan Catatan
         </button>
         <button
           type="button"
           onClick={onClose}
-          className="rounded-[var(--radius-md)] border border-[var(--color-border)] px-3 py-1 text-xs"
+          className="aureo-btn aureo-btn-secondary py-1"
         >
           Batal
         </button>
@@ -92,13 +97,13 @@ function NoteItem({ note }: { note: Note }) {
           <input
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            className="w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-secondary)] px-2 py-1 text-xs outline-none"
+            className="aureo-input w-full text-xs py-1"
           />
           <textarea
             value={content}
             onChange={(e) => setContent(e.target.value)}
             rows={2}
-            className="w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-secondary)] px-2 py-1 text-xs outline-none resize-none"
+            className="aureo-input w-full text-xs py-1 resize-none"
           />
           <div className="flex items-center gap-1.5">
             <button
@@ -107,13 +112,13 @@ function NoteItem({ note }: { note: Note }) {
                 await update(note.id, title.trim() || null, content.trim(), note.note_date);
                 setEditing(false);
               }}
-              className="flex items-center gap-1 rounded-md bg-[var(--color-accent)] px-2 py-1 text-[11px] text-white"
+              className="aureo-btn aureo-btn-primary py-1"
             >
               <Check size={11} /> Simpan
             </button>
             <button
               onClick={() => setEditing(false)}
-              className="flex items-center gap-1 rounded-md border border-[var(--color-border)] px-2 py-1 text-[11px]"
+              className="aureo-btn aureo-btn-secondary py-1"
             >
               <X size={11} /> Batal
             </button>
@@ -130,14 +135,14 @@ function NoteItem({ note }: { note: Note }) {
           <div className="flex items-center gap-0.5 shrink-0">
             <button
               onClick={() => setEditing(true)}
-              className="p-1 rounded-md text-[var(--color-text-tertiary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-hover)]"
+              className="aureo-icon-btn"
               title="Edit"
             >
               <Pencil size={12} />
             </button>
             <button
               onClick={() => remove(note.id)}
-              className="p-1 rounded-md text-[var(--color-text-tertiary)] hover:text-[var(--color-danger)] hover:bg-[var(--color-bg-hover)]"
+              className="aureo-icon-btn aureo-icon-btn-danger"
               title="Hapus"
             >
               <Trash2 size={12} />
@@ -163,7 +168,6 @@ export default function CalendarView() {
   const grid = useMemo(() => {
     const first = new Date(viewYear, viewMonth, 1);
     const startDay = first.getDay();
-    // const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
     const cells: { date: Date; key: string; inMonth: boolean }[] = [];
 
     for (let i = 0; i < 42; i++) {
@@ -234,35 +238,33 @@ export default function CalendarView() {
 
   return (
     <div className="max-w-6xl">
-      <div className="flex items-start justify-between gap-4 flex-wrap">
-        <div>
-          <h2 className="text-2xl font-semibold tracking-tight">Calendar & Quick Notes</h2>
-          <p className="text-sm text-[var(--color-text-secondary)] mt-1">
-            Kalender bulanan dengan deadline To-do dan catatan cepat per tanggal.
-          </p>
-        </div>
-        <button
-          onClick={goToday}
-          className="flex items-center gap-1.5 rounded-[var(--radius-md)] border border-[var(--color-border)] hover:bg-[var(--color-bg-hover)] px-3 py-1.5 text-xs transition-colors"
-        >
-          <CalendarIcon size={13} /> Hari ini
-        </button>
-      </div>
+      <PageHeader
+        title="Calendar & Quick Notes"
+        description="Kalender bulanan dengan deadline To-do dan catatan cepat per tanggal."
+        icon={CalendarIcon}
+        actions={
+          <button onClick={goToday} className="aureo-btn aureo-btn-secondary">
+            <CalendarIcon size={13} /> Hari ini
+          </button>
+        }
+      />
 
       <div className="mt-6 grid grid-cols-1 lg:grid-cols-[1.4fr_0.9fr] gap-6">
         {/* Calendar grid */}
-        <section className="rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-bg-secondary)] p-5">
+        <section className="aureo-card p-5">
           <div className="flex items-center justify-between">
             <button
               onClick={prevMonth}
-              className="p-1.5 rounded-[var(--radius-md)] hover:bg-[var(--color-bg-hover)]"
+              className="aureo-icon-btn"
+              title="Bulan sebelumnya"
             >
               <ChevronLeft size={16} />
             </button>
             <h3 className="text-base font-semibold capitalize">{monthLabel}</h3>
             <button
               onClick={nextMonth}
-              className="p-1.5 rounded-[var(--radius-md)] hover:bg-[var(--color-bg-hover)]"
+              className="aureo-icon-btn"
+              title="Bulan berikutnya"
             >
               <ChevronRight size={16} />
             </button>
@@ -332,10 +334,8 @@ export default function CalendarView() {
 
         {/* Selected day detail */}
         <div className="flex flex-col gap-6 min-w-0">
-          <section className="rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-bg-secondary)] p-5">
-            <h3 className="text-xs uppercase tracking-wider text-[var(--color-text-tertiary)]">
-              Tanggal terpilih
-            </h3>
+          <section className="aureo-card p-5">
+            <h3 className="aureo-section-title">Tanggal terpilih</h3>
             <p className="text-lg font-semibold mt-1">
               {new Date(`${selectedDate}T00:00:00`).toLocaleDateString("id-ID", {
                 weekday: "long",
@@ -347,7 +347,7 @@ export default function CalendarView() {
 
             {/* Todos due this date */}
             <div className="mt-4">
-              <p className="text-[11px] uppercase tracking-wider text-[var(--color-text-tertiary)] mb-1.5">
+              <p className="aureo-section-title mb-1.5">
                 To-do deadline ({selectedTodos.length})
               </p>
               {selectedTodos.length === 0 ? (
@@ -367,7 +367,9 @@ export default function CalendarView() {
                         onChange={(e) => toggle(t.id, e.target.checked)}
                         className="accent-[var(--color-accent)]"
                       />
-                      <span className={t.done ? "line-through opacity-60" : ""}>{t.title}</span>
+                      <span className={t.done ? "line-through opacity-60" : ""}>
+                        {t.title}
+                      </span>
                     </label>
                   ))}
                 </div>
@@ -377,7 +379,7 @@ export default function CalendarView() {
             {/* Notes for selected date */}
             <div className="mt-5">
               <div className="flex items-center justify-between">
-                <p className="text-[11px] uppercase tracking-wider text-[var(--color-text-tertiary)]">
+                <p className="aureo-section-title">
                   Catatan ({selectedNotes.length})
                 </p>
                 <button
@@ -406,9 +408,9 @@ export default function CalendarView() {
           </section>
 
           {/* General quick notes */}
-          <section className="rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-bg-secondary)] p-5">
+          <section className="aureo-card p-5">
             <div className="flex items-center justify-between">
-              <h3 className="text-xs uppercase tracking-wider text-[var(--color-text-tertiary)] flex items-center gap-1.5">
+              <h3 className="aureo-section-title flex items-center gap-1.5">
                 <StickyNote size={12} /> Quick Notes Umum
               </h3>
               <button

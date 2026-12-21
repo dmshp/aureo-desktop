@@ -91,14 +91,12 @@ export default function SystemOverview() {
       : 0;
 
   return (
-    <div className="max-w-4xl space-y-5">
+    <div className="space-y-5">
       {/* Clock & OS card */}
-      <div className="rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-bg-secondary)] p-5 flex flex-wrap items-center justify-between gap-4">
+      <div className="aureo-card p-5 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <p className="text-xs uppercase tracking-wider text-[var(--color-text-tertiary)]">
-            Waktu saat ini
-          </p>
-          <p className="text-2xl font-mono font-semibold mt-1">
+          <p className="aureo-section-title">Waktu saat ini</p>
+          <p className="text-2xl font-mono font-semibold mt-1 tabular-nums">
             {now.toLocaleTimeString("id-ID", {
               hour: "2-digit",
               minute: "2-digit",
@@ -117,7 +115,8 @@ export default function SystemOverview() {
 
         <div className="text-right">
           <p className="text-xs text-[var(--color-text-tertiary)] flex items-center justify-end gap-1">
-            <Monitor size={12} /> {status ? `${status.os_name} ${status.os_version}` : "Memuat OS…"}
+            <Monitor size={12} />{" "}
+            {status ? `${status.os_name} ${status.os_version}` : "Memuat OS…"}
           </p>
           <p className="text-xs text-[var(--color-text-secondary)] mt-1">
             Host: <span className="font-mono">{status?.hostname ?? "-"}</span>
@@ -130,14 +129,14 @@ export default function SystemOverview() {
 
       {/* System metrics */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-bg-secondary)] p-5">
+        <div className="aureo-card p-5">
           <div className="flex items-center justify-between">
-            <h3 className="text-xs uppercase tracking-wider text-[var(--color-text-tertiary)] flex items-center gap-1.5">
-              <Cpu size={13} /> CPU & RAM
+            <h3 className="aureo-section-title flex items-center gap-1.5">
+              <Cpu size={13} /> CPU &amp; RAM
             </h3>
             <button
               onClick={refreshStatus}
-              className="p-1.5 rounded-md text-[var(--color-text-tertiary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-hover)]"
+              className="aureo-icon-btn"
               title="Refresh"
             >
               <RefreshCw size={13} className={loading ? "animate-spin" : ""} />
@@ -148,7 +147,9 @@ export default function SystemOverview() {
             <div>
               <div className="flex justify-between text-xs mb-1">
                 <span className="text-[var(--color-text-secondary)]">CPU</span>
-                <span className="font-mono">{status ? `${status.cpu_percent.toFixed(1)}%` : "…"}</span>
+                <span className="font-mono tabular-nums">
+                  {status ? `${status.cpu_percent.toFixed(1)}%` : "…"}
+                </span>
               </div>
               <div className="h-1.5 rounded-full bg-[var(--color-border)] overflow-hidden">
                 <div
@@ -161,7 +162,7 @@ export default function SystemOverview() {
             <div>
               <div className="flex justify-between text-xs mb-1">
                 <span className="text-[var(--color-text-secondary)]">RAM</span>
-                <span className="font-mono">
+                <span className="font-mono tabular-nums">
                   {status
                     ? `${status.memory_used_mb} / ${status.memory_total_mb} MB (${memPct}%)`
                     : "…"}
@@ -177,8 +178,8 @@ export default function SystemOverview() {
           </div>
         </div>
 
-        <div className="rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-bg-secondary)] p-5">
-          <h3 className="text-xs uppercase tracking-wider text-[var(--color-text-tertiary)] flex items-center gap-1.5">
+        <div className="aureo-card p-5">
+          <h3 className="aureo-section-title flex items-center gap-1.5">
             <HardDrive size={13} /> Disk
           </h3>
           <div className="mt-3 space-y-2 max-h-32 overflow-y-auto pr-1">
@@ -189,7 +190,7 @@ export default function SystemOverview() {
                 <div key={d.mount_point} className="text-xs">
                   <div className="flex justify-between">
                     <span className="font-mono">{d.mount_point}</span>
-                    <span className="text-[var(--color-text-secondary)] font-mono">
+                    <span className="text-[var(--color-text-secondary)] font-mono tabular-nums">
                       {d.free_gb} GB bebas / {d.total_gb} GB
                     </span>
                   </div>
@@ -203,21 +204,26 @@ export default function SystemOverview() {
               );
             })}
             {(!status || status.disks.length === 0) && (
-              <p className="text-xs text-[var(--color-text-tertiary)]">Memuat info disk…</p>
+              <p className="text-xs text-[var(--color-text-tertiary)]">
+                Memuat info disk…
+              </p>
             )}
           </div>
         </div>
       </div>
 
       {/* Update checker */}
-      <div className="rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-bg-secondary)] p-5">
+      <div className="aureo-card p-5">
         <div className="flex items-center justify-between gap-4 flex-wrap">
           <div>
-            <h3 className="text-xs uppercase tracking-wider text-[var(--color-text-tertiary)] flex items-center gap-1.5">
+            <h3 className="aureo-section-title flex items-center gap-1.5">
               <DownloadCloud size={13} /> Update Checker
             </h3>
             <p className="text-xs text-[var(--color-text-secondary)] mt-1">
-              Versi terpasang: <span className="font-mono">v{currentVersion}</span>
+              Versi terpasang:{" "}
+              <span className="font-mono text-[var(--color-text-primary)]">
+                v{currentVersion}
+              </span>
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -225,12 +231,12 @@ export default function SystemOverview() {
               value={updateUrl}
               onChange={(e) => setUpdateUrl(e.target.value)}
               placeholder="https://.../latest.json"
-              className="w-64 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-tertiary)] px-2.5 py-1.5 text-xs font-mono outline-none focus:border-[var(--color-accent)]"
+              className="aureo-input w-64 font-mono text-xs py-1"
             />
             <button
               onClick={handleCheckUpdate}
               disabled={checking}
-              className="flex items-center gap-1.5 rounded-[var(--radius-md)] bg-[var(--color-accent)] hover:bg-[var(--color-accent-hover)] disabled:opacity-50 px-3 py-1.5 text-xs font-medium text-white transition-colors"
+              className="aureo-btn aureo-btn-primary"
             >
               <RefreshCw size={13} className={checking ? "animate-spin" : ""} />
               Cek Update
@@ -247,10 +253,13 @@ export default function SystemOverview() {
             ) : updateResult.update_available ? (
               <div className="space-y-1">
                 <p className="text-[var(--color-success)] font-medium flex items-center gap-1.5">
-                  <CheckCircle2 size={13} /> Versi baru tersedia: v{updateResult.latest_version}
+                  <CheckCircle2 size={13} /> Versi baru tersedia: v
+                  {updateResult.latest_version}
                 </p>
                 {updateResult.notes && (
-                  <p className="text-[var(--color-text-secondary)]">{updateResult.notes}</p>
+                  <p className="text-[var(--color-text-secondary)]">
+                    {updateResult.notes}
+                  </p>
                 )}
                 {updateResult.download_url && (
                   <p className="font-mono text-[11px] break-all text-[var(--color-text-tertiary)]">
@@ -268,7 +277,10 @@ export default function SystemOverview() {
         )}
 
         <p className="text-[11px] text-[var(--color-text-tertiary)] mt-2">
-          Format manifest: <code className="font-mono">{`{"version":"0.2.0","notes":"...","url":"..."}`}</code>
+          Format manifest:{" "}
+          <code className="font-mono">
+            {`{"version":"0.2.0","notes":"...","url":"..."}`}
+          </code>
         </p>
       </div>
     </div>

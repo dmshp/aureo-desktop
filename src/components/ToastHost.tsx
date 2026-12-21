@@ -22,6 +22,13 @@ export default function ToastHost({ compact = false }: { compact?: boolean }) {
               ? AlertTriangle
               : Info;
 
+          const accentColor =
+            t.kind === "success"
+              ? "var(--color-success)"
+              : t.kind === "warning"
+              ? "var(--color-warning)"
+              : "var(--color-accent)";
+
           return (
             <motion.div
               key={t.id}
@@ -29,9 +36,14 @@ export default function ToastHost({ compact = false }: { compact?: boolean }) {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 8, scale: 0.97 }}
               transition={{ duration: 0.18 }}
-              className="pointer-events-auto rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-bg-secondary)] text-[var(--color-text-primary)] shadow-xl px-3.5 py-3 flex items-start gap-2.5"
+              className="pointer-events-auto rounded-[var(--radius-lg)] border border-[var(--color-border-strong)] bg-[var(--color-bg-secondary)]/95 backdrop-blur-md text-[var(--color-text-primary)] shadow-lg px-3.5 py-3 flex items-start gap-2.5"
+              style={{ boxShadow: "var(--shadow-panel)" }}
             >
-              <Icon size={16} className="text-[var(--color-accent)] shrink-0 mt-0.5" />
+              <Icon
+                size={16}
+                style={{ color: accentColor }}
+                className="shrink-0 mt-0.5"
+              />
               <div className="min-w-0 flex-1">
                 <p className="text-[13px] font-medium leading-tight">{t.title}</p>
                 {t.message && (
@@ -42,7 +54,7 @@ export default function ToastHost({ compact = false }: { compact?: boolean }) {
               </div>
               <button
                 onClick={() => dismiss(t.id)}
-                className="text-[var(--color-text-tertiary)] hover:text-[var(--color-text-primary)] p-0.5 shrink-0"
+                className="text-[var(--color-text-tertiary)] hover:text-[var(--color-text-primary)] p-0.5 shrink-0 transition-colors"
               >
                 <X size={13} />
               </button>

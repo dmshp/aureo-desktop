@@ -11,6 +11,7 @@ pub const DEFAULT_EXPANDED_W: f64 = 460.0;
 pub const DEFAULT_EXPANDED_H: f64 = 220.0;
 pub const DEFAULT_LYRICS_H: f64 = 340.0;
 pub const DEFAULT_TOP_OFFSET: f64 = 6.0;
+pub const DEFAULT_DOCKED_FLARE: f64 = 12.0;
 
 pub struct NotchUiState {
     pub expanded: AtomicBool,
@@ -28,6 +29,10 @@ impl Default for NotchUiState {
     }
 }
 
+fn docked_flare(conn: &Connection) -> f64 {
+    crate::settings::f64_or(conn, "notch_docked_flare", DEFAULT_DOCKED_FLARE).clamp(0.0, 28.0)
+}
+
 pub fn init(app: &AppHandle, db: &Mutex<Connection>) -> Result<(), String> {
     let win = app
         .get_webview_window("notch")
@@ -38,8 +43,9 @@ pub fn init(app: &AppHandle, db: &Mutex<Connection>) -> Result<(), String> {
     let conn = db.lock().map_err(|e| e.to_string())?;
     let (w, h) = compact_size(&conn);
     let top_offset = crate::settings::f64_or(&conn, "notch_top_offset", DEFAULT_TOP_OFFSET);
+    let flare = docked_flare(&conn);
 
-    apply_geometry(&win, w, h, top_offset)
+    apply_geometry(&win, w, h, top_offset, flare)
 }
 
 pub fn reposition_to_primary(app: &AppHandle, db: &Mutex<Connection>) -> Result<(), String> {
@@ -66,25 +72,10 @@ pub fn reposition_to_primary(app: &AppHandle, db: &Mutex<Connection>) -> Result<
     let conn = db.lock().map_err(|e| e.to_string())?;
     let (w, h) = current_size(&conn, expanded, compact_lyrics, &tab);
     let top_offset = crate::settings::f64_or(&conn, "notch_top_offset", DEFAULT_TOP_OFFSET);
+    let flare = docked_flare(&conn);
     drop(conn);
 
-    win.set_size(LogicalSize::new(w, h))
-        .map_err(|e| e.to_string())?;
-
-    let primary = win.primary_monitor().ok().flatten();
-    if let Some(m) = primary {
-        let scale = m.scale_factor();
-        let m_size = m.size();
-        let m_pos = m.position();
-
-        let w_phys = (w * scale).round() as i32;
-        let x = m_pos.x + ((m_size.width as i32 - w_phys) / 2).max(0);
-        let y = m_pos.y + (top_offset.clamp(0.0, 120.0) * scale).round() as i32;
-
-        win.set_position(PhysicalPosition::new(x, y))
-            .map_err(|e| e.to_string())?;
-    }
-
+    apply_geometry(&win, w, h, top_offset, flare)?;
     let _ = win.show();
     Ok(())
 }
@@ -124,8 +115,9 @@ pub fn set_expanded(
     let conn = db.lock().map_err(|e| e.to_string())?;
     let (w, h) = current_size(&conn, expanded, cl, &tab);
     let top_offset = crate::settings::f64_or(&conn, "notch_top_offset", DEFAULT_TOP_OFFSET);
+    let flare = docked_flare(&conn);
 
-    apply_geometry(&win, w, h, top_offset)?;
+    apply_geometry(&win, w, h, top_offset, flare)?;
     let _ = win.show();
     let _ = app.emit("notch-expanded-changed", expanded);
     Ok(())
@@ -236,8 +228,16 @@ fn apply_geometry(
     logical_w: f64,
     logical_h: f64,
     top_offset: f64,
+    flare: f64,
 ) -> Result<(), String> {
-    win.set_size(LogicalSize::new(logical_w, logical_h))
+    let docked = top_offset <= 2.0;
+    let window_w = if docked {
+        logical_w + flare * 2.0
+    } else {
+        logical_w
+    };
+
+    win.set_size(LogicalSize::new(window_w, logical_h))
         .map_err(|e| e.to_string())?;
 
     let monitor = win
@@ -250,9 +250,13 @@ fn apply_geometry(
         let m_size = m.size();
         let m_pos = m.position();
 
-        let w_phys = (logical_w * scale).round() as i32;
+        let w_phys = (window_w * scale).round() as i32;
         let x = m_pos.x + ((m_size.width as i32 - w_phys) / 2).max(0);
-        let y = m_pos.y + (top_offset.clamp(0.0, 120.0) * scale).round() as i32;
+        let y = if docked {
+            m_pos.y
+        } else {
+            m_pos.y + (top_offset.clamp(0.0, 120.0) * scale).round() as i32
+        };
 
         win.set_position(PhysicalPosition::new(x, y))
             .map_err(|e| e.to_string())?;

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { MouseEvent } from "react";
 import {
   Play,
   Pause,
@@ -18,6 +19,8 @@ import {
   musicDashboardGet,
   type MusicDashboard,
 } from "../../lib/media";
+import PageHeader from "../../components/PageHeader";
+import EmptyState from "../../components/EmptyState";
 
 type RangeKey = "today" | "week" | "month" | "custom";
 
@@ -98,7 +101,7 @@ export default function MusicView() {
     });
   }, [activeIndex]);
 
-  const handleSeekClick = (e: React.MouseEvent<HTMLDivElement>) => {
+  const handleSeekClick = (e: MouseEvent<HTMLDivElement>) => {
     if (!duration) return;
     const rect = e.currentTarget.getBoundingClientRect();
     const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
@@ -148,24 +151,23 @@ export default function MusicView() {
 
   return (
     <div className="max-w-5xl">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h2 className="text-2xl font-semibold tracking-tight">Music Player</h2>
-          <p className="text-sm text-[var(--color-text-secondary)] mt-1">
-            Terhubung ke Windows Media Session (SMTC) — kontrol Spotify, YouTube, VLC, dan pemutar lain yang didukung.
-          </p>
-        </div>
-        <button
-          onClick={() => fetchLyricsForCurrent(true)}
-          className="flex items-center gap-1.5 rounded-[var(--radius-md)] border border-[var(--color-border)] hover:bg-[var(--color-bg-hover)] px-3 py-1.5 text-xs transition-colors"
-        >
-          <RefreshCw size={13} className={lyricsLoading ? "animate-spin" : ""} />
-          Muat ulang lirik
-        </button>
-      </div>
+      <PageHeader
+        title="Music Player"
+        description="Terhubung ke Windows Media Session (SMTC) — kontrol Spotify, YouTube, VLC, dan pemutar lain yang didukung."
+        icon={Music2}
+        actions={
+          <button
+            onClick={() => fetchLyricsForCurrent(true)}
+            className="aureo-btn aureo-btn-secondary"
+          >
+            <RefreshCw size={13} className={lyricsLoading ? "animate-spin" : ""} />
+            Muat ulang lirik
+          </button>
+        }
+      />
 
       {/* Now playing + controls */}
-      <section className="mt-6 rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-bg-secondary)] p-6">
+      <section className="mt-6 aureo-card p-6">
         <div className="flex flex-col sm:flex-row items-center gap-5">
           <div className="w-28 h-28 rounded-[var(--radius-lg)] overflow-hidden border border-[var(--color-border)] bg-[var(--color-bg-tertiary)] flex items-center justify-center shrink-0">
             {state?.album_art ? (
@@ -201,7 +203,7 @@ export default function MusicView() {
             <button
               onClick={() => control("prev")}
               disabled={!state?.available}
-              className="p-2.5 rounded-full border border-[var(--color-border)] hover:bg-[var(--color-bg-hover)] disabled:opacity-40 transition-colors"
+              className="p-2.5 rounded-full border border-[var(--color-border-strong)] hover:bg-[var(--color-bg-hover)] disabled:opacity-40 transition-colors"
               title="Sebelumnya"
             >
               <SkipBack size={18} />
@@ -217,7 +219,7 @@ export default function MusicView() {
             <button
               onClick={() => control("next")}
               disabled={!state?.available}
-              className="p-2.5 rounded-full border border-[var(--color-border)] hover:bg-[var(--color-bg-hover)] disabled:opacity-40 transition-colors"
+              className="p-2.5 rounded-full border border-[var(--color-border-strong)] hover:bg-[var(--color-bg-hover)] disabled:opacity-40 transition-colors"
               title="Berikutnya"
             >
               <SkipForward size={18} />
@@ -236,7 +238,7 @@ export default function MusicView() {
               style={{ width: `${pct}%` }}
             />
           </div>
-          <div className="flex justify-between text-[11px] font-mono text-[var(--color-text-tertiary)] mt-1.5">
+          <div className="flex justify-between text-[11px] font-mono text-[var(--color-text-tertiary)] mt-1.5 tabular-nums">
             <span>{formatTrackTime(position)}</span>
             <span>{duration > 0 ? formatTrackTime(duration) : "--:--"}</span>
           </div>
@@ -244,11 +246,9 @@ export default function MusicView() {
       </section>
 
       {/* Lyrics */}
-      <section className="mt-4 rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-bg-secondary)] p-6">
+      <section className="mt-4 aureo-card p-6">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="text-xs uppercase tracking-wider text-[var(--color-text-tertiary)]">
-            Lyrics
-          </h3>
+          <h3 className="aureo-section-title">Lyrics</h3>
           {lyrics && (
             <span className="text-[11px] text-[var(--color-text-tertiary)]">
               {lyrics.source}
@@ -300,9 +300,9 @@ export default function MusicView() {
       </section>
 
       {/* Listening Dashboard */}
-      <section className="mt-4 rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-bg-secondary)] p-6">
+      <section className="mt-4 aureo-card p-6">
         <div className="flex items-center justify-between gap-3 flex-wrap">
-          <h3 className="text-xs uppercase tracking-wider text-[var(--color-text-tertiary)] flex items-center gap-1.5">
+          <h3 className="aureo-section-title flex items-center gap-1.5">
             <Clock size={13} /> Listening Dashboard
           </h3>
 
@@ -331,20 +331,20 @@ export default function MusicView() {
               type="date"
               value={fromDate}
               onChange={(e) => setFromDate(e.target.value)}
-              className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-tertiary)] px-2.5 py-1 text-xs outline-none focus:border-[var(--color-accent)]"
+              className="aureo-input text-xs py-1"
             />
             <span>sampai</span>
             <input
               type="date"
               value={toDate}
               onChange={(e) => setToDate(e.target.value)}
-              className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-tertiary)] px-2.5 py-1 text-xs outline-none focus:border-[var(--color-accent)]"
+              className="aureo-input text-xs py-1"
             />
             <button
               type="button"
               onClick={loadDashboard}
               disabled={dashLoading}
-              className="flex items-center gap-1.5 rounded-[var(--radius-md)] border border-[var(--color-border)] hover:bg-[var(--color-bg-hover)] px-3 py-1 text-xs transition-colors"
+              className="aureo-btn aureo-btn-secondary py-1"
             >
               <RefreshCw size={11} className={dashLoading ? "animate-spin" : ""} />
               Terapkan
@@ -359,8 +359,8 @@ export default function MusicView() {
         )}
 
         <div className="mt-4 grid grid-cols-1 md:grid-cols-3 gap-3">
-          <div className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-bg-tertiary)] px-4 py-3">
-            <p className="text-[11px] uppercase tracking-wider text-[var(--color-text-tertiary)] flex items-center gap-1.5">
+          <div className="aureo-card-subtle px-4 py-3">
+            <p className="aureo-section-title flex items-center gap-1.5">
               <Headphones size={12} /> Total mendengarkan
             </p>
             <p className="text-xl font-semibold mt-1">
@@ -370,34 +370,33 @@ export default function MusicView() {
             </p>
           </div>
 
-          <div className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-bg-tertiary)] px-4 py-3">
-            <p className="text-[11px] uppercase tracking-wider text-[var(--color-text-tertiary)]">
-              Total diputar
-            </p>
-            <p className="text-xl font-semibold mt-1">
+          <div className="aureo-card-subtle px-4 py-3">
+            <p className="aureo-section-title">Total diputar</p>
+            <p className="text-xl font-semibold mt-1 tabular-nums">
               {dashboard?.total_plays ?? 0}x
             </p>
           </div>
 
-          <div className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-bg-tertiary)] px-4 py-3">
-            <p className="text-[11px] uppercase tracking-wider text-[var(--color-text-tertiary)]">
-              Lagu berbeda
-            </p>
-            <p className="text-xl font-semibold mt-1">
+          <div className="aureo-card-subtle px-4 py-3">
+            <p className="aureo-section-title">Lagu berbeda</p>
+            <p className="text-xl font-semibold mt-1 tabular-nums">
               {dashboard?.unique_songs ?? 0}
             </p>
           </div>
         </div>
 
         <div className="mt-5">
-          <p className="text-[11px] uppercase tracking-wider text-[var(--color-text-tertiary)] flex items-center gap-1.5 mb-2">
+          <p className="aureo-section-title flex items-center gap-1.5 mb-2">
             <Trophy size={12} /> Top 3 Lagu
           </p>
 
           {dashboard && dashboard.top_songs.length === 0 && (
-            <p className="text-xs text-[var(--color-text-tertiary)]">
-              Belum ada data mendengarkan pada periode ini.
-            </p>
+            <EmptyState
+              compact
+              icon={Trophy}
+              title="Belum ada data mendengarkan"
+              description="Putar lagu pada periode ini untuk melihat statistik Top 3."
+            />
           )}
 
           {dashboard && dashboard.top_songs.length > 0 && (
@@ -426,7 +425,7 @@ export default function MusicView() {
                   </div>
 
                   <div className="text-right shrink-0">
-                    <p className="text-xs font-mono text-[var(--color-text-primary)]">
+                    <p className="text-xs font-mono text-[var(--color-text-primary)] tabular-nums">
                       {formatListening(song.total_ms)}
                     </p>
                   </div>

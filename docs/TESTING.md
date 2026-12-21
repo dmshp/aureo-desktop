@@ -82,3 +82,42 @@ npm run build       # build frontend production
 - [ ] Klik biasa pada item memilih single; tombol Buka/Edit/Hapus tetap berfungsi.
 - [ ] Di Notch expanded tab Shelf, drag satu item keluar ke browser/Explorer → bekerja.
 - [ ] Restart aplikasi → item Shelf dan grup tetap tersimpan.
+
+## Manual QA — v0.1.5 Tambahan
+
+### Tema & Logo
+- [ ] Ikon taskbar/tray/installer memakai logo Aureo baru.
+- [ ] Sidebar & titlebar menampilkan logo + judul `Aureo`.
+- [ ] Compact pill menampilkan logo kecil + `Aureo`; jam di kanan `tabular-nums`.
+- [ ] Dark mode: latar navy gelap, teks cream, sekunder lavender, aksen indigo.
+- [ ] Light mode: latar cream, teks navy, kontras nyaman di semua tab.
+- [ ] Kontrol native (date picker, select, scrollbar) mengikuti tema gelap/terang.
+
+### Titlebar & Jendela
+- [ ] Titlebar Windows bawaan hilang; hanya titlebar kustom Aureo.
+- [ ] Klik-tahan titlebar memindahkan jendela; klik tombol di titlebar tidak memicu drag.
+- [ ] Tombol `−` minimize ke taskbar; tombol `×` menutup jendela ke tray (Notch tetap tampil).
+- [ ] Tidak ada tombol maximize; jendela tidak bisa di-resize atau fullscreen.
+
+### Sidebar
+- [ ] Sidebar kiri menampilkan Overview, Music, Focus, To-do, Shelf, Calendar, Settings — semua terlihat.
+- [ ] Sidebar dapat di-scroll bila menu bertambah; konten kanan menggulir sendiri tanpa menggeser sidebar.
+- [ ] Tab aktif tersorot; pindah tab memperbarui highlight dan konten dengan transisi halus.
+- [ ] Status `ping · db` tampil di bawah sidebar.
+
+### Dynamic Notch
+- [ ] Tab aktif di expanded Notch memiliki latar + border; hover tab non-aktif halus; ikon Pin menyala saat aktif.
+- [ ] Equalizer compact bar 5 bar; berhenti beranimasi saat `Animasi` OFF.
+- [ ] Expanded menampilkan `Hari, Tanggal Bulan Tahun · Jam`; compact hanya jam.
+- [ ] Mode lirik compact: cover ber-ring + lirik aktif; nama/jam tersembunyi.
+- [ ] Drag file ke pill Notch: border/ring aksen + tint muncul, baik mengambang maupun docked.
+- [ ] Docked mode: bayangan SVG mengikuti tema.
+- [ ] Radius sudut (Settings) mengubah pojok docked dan panel expanded.
+- [ ] Lekukan atas (docked) mengubah lebar cekungan kiri/kanan; nilai 0 membuat tepi atas lurus tanpa cekungan; posisi tengah Notch tetap.
+- [ ] Kedua pengaturan bertahan setelah restart aplikasi.
+
+### Stepper & MainWindow Polish
+- [ ] Input angka di Settings dan Focus memakai stepper −/+ bertema; spinner putih native hilang.
+- [ ] Stepper: klik sekali 1 langkah; tekan-tahan −/+ berulang cepat setelah ~0,45 detik dan berhenti di min/max; `↑`/`↓` keyboard bekerja; disabled saat timer Focus berjalan.
+- [ ] Semua tombol (primary/secondary/ghost/danger), input, select, checkbox, textarea, icon button konsisten dan punya focus ring aksen.
+- [ ] Empty state di To-do, Shelf, Music (Top 3), Focus (riwayat) tampil seragam.

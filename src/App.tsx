@@ -1,6 +1,18 @@
 import { useEffect, useState } from "react";
+import type { ComponentType, MouseEvent as ReactMouseEvent } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { Music2, Timer, CheckSquare, FolderOpen, Calendar } from "lucide-react";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import {
+  LayoutDashboard,
+  Music2,
+  Timer,
+  CheckSquare,
+  FolderOpen,
+  Calendar,
+  Settings as SettingsIcon,
+  Minus,
+  X,
+} from "lucide-react";
 import { ping, dbHealth } from "./lib/tauri";
 import { currentWindowLabel } from "./lib/window";
 import NotchWindow from "./features/notch/NotchWindow";
@@ -13,8 +25,10 @@ import CalendarView from "./features/calendar/CalendarView";
 import SystemOverview from "./features/system/SystemOverview";
 import ToastHost from "./components/ToastHost";
 import ErrorBoundary from "./components/ErrorBoundary";
+import PageHeader from "./components/PageHeader";
 import { ensureNotchEventSync } from "./stores/notchStore";
 import { useToastStore } from "./stores/toastStore";
+import aureoLogo from "./assets/aureo-logo.png";
 
 interface Status {
   ping?: string;
@@ -30,6 +44,20 @@ type MainTab =
   | "shelf"
   | "calendar"
   | "settings";
+
+const NAV_ITEMS: {
+  id: MainTab;
+  label: string;
+  icon: ComponentType<{ size?: number }>;
+}[] = [
+  { id: "overview", label: "Overview", icon: LayoutDashboard },
+  { id: "music", label: "Music", icon: Music2 },
+  { id: "focus", label: "Focus", icon: Timer },
+  { id: "todo", label: "To-do", icon: CheckSquare },
+  { id: "shelf", label: "Shelf", icon: FolderOpen },
+  { id: "calendar", label: "Calendar", icon: Calendar },
+  { id: "settings", label: "Settings", icon: SettingsIcon },
+];
 
 function MainWindow() {
   const [status, setStatus] = useState<Status>({});
@@ -78,77 +106,137 @@ function MainWindow() {
     };
   }, []);
 
+  const handleTitlebarMouseDown = (e: ReactMouseEvent) => {
+    if (e.button !== 0) return;
+    const target = e.target as HTMLElement;
+    if (target.closest("button, a, input, select, textarea")) return;
+    getCurrentWindow().startDragging().catch(() => {});
+  };
+
+  const handleMinimize = () => {
+    getCurrentWindow().minimize().catch(() => {});
+  };
+
+  const handleClose = () => {
+    getCurrentWindow().close().catch(() => {});
+  };
+
   return (
-    <main className="min-h-screen bg-[var(--color-bg-primary)] text-[var(--color-text-primary)]">
-      <header className="px-8 pt-6 pb-4 flex items-center gap-6 border-b border-[var(--color-border)]">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">Aureo</h1>
-          <p className="text-xs text-[var(--color-text-tertiary)]">
-            Dynamic Notch & Productivity
-          </p>
+    <main className="h-screen flex flex-col bg-[var(--color-bg-primary)] text-[var(--color-text-primary)] overflow-hidden">
+      {/* Custom titlebar */}
+      <header
+        onMouseDown={handleTitlebarMouseDown}
+        className="h-9 shrink-0 px-3 flex items-center justify-between gap-2 border-b border-[var(--color-border)] select-none"
+      >
+        <div className="flex items-center gap-2 min-w-0">
+          <img
+            src={aureoLogo}
+            alt=""
+            draggable={false}
+            className="w-5 h-5 rounded-[5px] object-cover shrink-0 ring-1 ring-black/20"
+          />
+          <span className="text-[13px] font-semibold tracking-tight truncate">
+            Aureo
+          </span>
         </div>
 
-        <nav className="flex items-center gap-1 ml-4 flex-wrap">
-          {(
-            [
-              { id: "overview", label: "Overview" },
-              { id: "music", label: "Music", icon: Music2 },
-              { id: "focus", label: "Focus", icon: Timer },
-              { id: "todo", label: "To-do", icon: CheckSquare },
-              { id: "shelf", label: "Shelf", icon: FolderOpen },
-              { id: "calendar", label: "Calendar", icon: Calendar },
-              { id: "settings", label: "Settings" },
-            ] as {
-              id: MainTab;
-              label: string;
-              icon?: React.ComponentType<{ size?: number }>;
-            }[]
-          ).map((t) => {
-            const Icon = t.icon;
-            return (
-              <button
-                key={t.id}
-                onClick={() => setTab(t.id)}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--radius-md)] text-sm transition-colors ${
-                  tab === t.id
-                    ? "bg-[var(--color-bg-tertiary)] text-[var(--color-text-primary)]"
-                    : "text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-secondary)]"
-                }`}
-              >
-                {Icon && <Icon size={14} />}
-                {t.label}
-              </button>
-            );
-          })}
-        </nav>
+        <div className="flex items-center gap-1 shrink-0 -mr-1">
+          <button
+            type="button"
+            onClick={handleMinimize}
+            title="Perkecil"
+            aria-label="Perkecil"
+            className="aureo-icon-btn w-8 h-8"
+          >
+            <Minus size={15} />
+          </button>
+          <button
+            type="button"
+            onClick={handleClose}
+            title="Tutup ke tray"
+            aria-label="Tutup"
+            className="aureo-icon-btn aureo-icon-btn-danger w-8 h-8"
+          >
+            <X size={15} />
+          </button>
+        </div>
       </header>
 
-      <div className="p-8">
-        <ErrorBoundary key={tab} label={`Tab ${tab}`}>
-          {tab === "overview" && (
-            <div className="space-y-5">
-              <div className="flex items-center justify-between max-w-4xl">
-                <div>
-                  <h2 className="text-2xl font-semibold tracking-tight">Overview</h2>
-                  <p className="text-sm text-[var(--color-text-secondary)] mt-1">
-                    Dynamic Notch aktif di bagian atas layar ·{" "}
-                    <span className="font-mono">
-                      {status.ping ?? "…"} / {status.db ?? "…"}
-                    </span>
-                  </p>
-                </div>
+      {/* Body: sidebar + content */}
+      <div className="flex-1 flex min-h-0">
+        {/* Sidebar */}
+        <aside className="w-56 shrink-0 border-r border-[var(--color-border)] bg-[var(--color-bg-secondary)] flex flex-col min-h-0">
+          <div className="px-4 pt-4 pb-3 shrink-0">
+            <div className="flex items-center gap-2.5">
+              <img
+                src={aureoLogo}
+                alt="Aureo"
+                draggable={false}
+                className="w-8 h-8 rounded-[9px] object-cover shrink-0 ring-1 ring-black/20"
+              />
+              <div className="min-w-0">
+                <h1 className="text-base font-semibold tracking-tight leading-tight">
+                  Aureo
+                </h1>
+                <p className="text-[10px] text-[var(--color-text-tertiary)] truncate">
+                  Dynamic Notch &amp; Productivity
+                </p>
               </div>
-              <SystemOverview />
             </div>
-          )}
+          </div>
 
-          {tab === "music" && <MusicView />}
-          {tab === "focus" && <FocusView />}
-          {tab === "todo" && <TodoView />}
-          {tab === "shelf" && <ShelfView />}
-          {tab === "calendar" && <CalendarView />}
-          {tab === "settings" && <SettingsView />}
-        </ErrorBoundary>
+          <nav className="flex-1 min-h-0 overflow-y-auto px-3 pb-3 space-y-1">
+            {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
+              const active = tab === id;
+              return (
+                <button
+                  key={id}
+                  onClick={() => setTab(id)}
+                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-[var(--radius-md)] text-sm transition-colors ${
+                    active
+                      ? "bg-[var(--color-bg-tertiary)] text-[var(--color-text-primary)] font-medium"
+                      : "text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-text-primary)]"
+                  }`}
+                >
+                  <Icon size={15} />
+                  <span className="truncate">{label}</span>
+                </button>
+              );
+            })}
+          </nav>
+
+          <div className="px-4 py-2.5 border-t border-[var(--color-border)] text-[10px] text-[var(--color-text-tertiary)] shrink-0 font-mono">
+            {status.ping ?? "…"} · {status.db ?? "…"}
+          </div>
+        </aside>
+
+        {/* Content */}
+        <section className="flex-1 min-w-0 overflow-y-auto">
+          <div className="p-8 max-w-[1400px] mx-auto">
+            <ErrorBoundary key={tab} label={`Tab ${tab}`}>
+              <div className="aureo-page-enter">
+                {tab === "overview" && (
+                  <div className="space-y-5 max-w-4xl">
+                    <PageHeader
+                      title="Overview"
+                      description={`Dynamic Notch aktif di bagian atas layar · ${
+                        status.ping ?? "…"
+                      } / ${status.db ?? "…"}`}
+                    />
+                    <SystemOverview />
+                  </div>
+                )}
+
+                {tab === "music" && <MusicView />}
+                {tab === "focus" && <FocusView />}
+                {tab === "todo" && <TodoView />}
+                {tab === "shelf" && <ShelfView />}
+                {tab === "calendar" && <CalendarView />}
+                {tab === "settings" && <SettingsView />}
+              </div>
+            </ErrorBoundary>
+          </div>
+        </section>
       </div>
 
       <ToastHost />
@@ -158,19 +246,6 @@ function MainWindow() {
 
 export default function App() {
   ensureNotchEventSync();
-  useEffect(() => {
-    let unlisten: (() => void) | null = null;
-    listen("database-restored", () => {
-      if (currentWindowLabel() === "notch") {
-        window.location.reload();
-      }
-    }).then((fn) => {
-      unlisten = fn;
-    });
-    return () => {
-      if (unlisten) unlisten();
-    };
-  }, []);
   const label = currentWindowLabel();
 
   if (label === "notch") {

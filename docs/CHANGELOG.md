@@ -4,21 +4,63 @@
 ```markdown
 # Changelog
 
-## v0.1.4 — Shelf Drag & Drop Experience
+## v0.1.5 — Visual Identity Aureo
+
+### Tema & Logo
+- Logo baru Aureo (`AØ`) diterapkan ke ikon aplikasi (taskbar, tray, installer via `tauri icon`), header/sidebar MainWindow, dan compact pill Dynamic Notch.
+- Palet warna baru: Navy `#00105B`, Indigo `#6061B6`, Lavender `#C9B5E0`, Cream `#FCF9EC`.
+- Tema dark: latar navy kebiruan, teks cream, sekunder lavender, aksen indigo.
+- Tema light: latar cream, teks navy, border hangat, aksen tetap indigo; kontras teks tersier dinaikkan.
+- `color-scheme` disinkronkan dengan tema agar kontrol native (date picker, select, scrollbar) mengikuti gelap/terang.
+- Warna semantik diselaraskan: mode Focus (Fokus/Short/Long/Countdown), prioritas To-do (Rendah/Sedang/Tinggi).
+
+### Dynamic Notch
+- Border, inner highlight, dan shadow mengikuti palet baru; bayangan SVG pada mode docked ikut menyesuaikan dark/light.
+- Tab bar expanded: tab aktif berlatar + border halus, hover tab non-aktif, ikon stroke lebih tegas saat aktif, tombol Pin menyala aksen saat dipakai.
+- Equalizer compact bar: 5 bar dengan animasi lebih halus; tetap statis saat `Animasi` dimatikan.
+- Compact bar: logo + `Aureo` rapi, jam `tabular-nums`; saat expanded menampilkan `Hari, Tanggal Bulan Tahun · Jam`.
+- Mode lirik compact: cover ber-ring tipis + baris lirik aktif; nama & jam tersembunyi.
+- Drag-over highlight: border/ring aksen + tint saat file ditarik di atas pill (mengambang maupun docked).
+- Card di dalam tab Notch (Music/Focus/To-do/Shelf) memakai token border & latar tema baru.
+- Toast compact disegarkan: ikon berwarna sesuai jenis, border & shadow panel konsisten.
+
+### Settings Notch Baru
+- **Radius sudut (`notch_corner_radius`)**: kelengkungan pojok Notch saat docked dan panel expanded (8–36 px).
+- **Lekukan atas docked (`notch_docked_flare`)**: lebar lengkungan cekung kiri/kanan atas saat `Jarak dari atas` 0–2 px (0–24 px). Nilai `0` membuat tepi atas lurus tanpa cekungan. Padding samping window di Rust menyesuaikan otomatis.
+- Input angka di Settings & Focus memakai `NumberStepper` kustom (−/+) menggantikan spinner native browser; tombol −/+ mendukung tekan-tahan untuk perubahan berulang, `↑`/`↓` keyboard, dan menghormati `min`/`max`.
+
+### MainWindow & Jendela
+- Titlebar Windows bawaan dihapus (`decorations: false`); header kustom Aureo menjadi area drag untuk memindahkan jendela.
+- Tombol **Minimize** dan **Close** kustom bertema di kanan titlebar; close tetap menutup ke system tray.
+- Window tidak dapat di-resize dan tidak memiliki tombol maximize (`resizable: false`, `maximizable: false`); tidak ada mode fullscreen.
+- Navigasi diubah menjadi **sidebar vertikal** yang dapat di-scroll di kiri (Overview, Music, Focus, To-do, Shelf, Calendar, Settings), konten di kanan menggulir sendiri. Status singkat `ping · db` ditampilkan di bawah sidebar.
+- Design system kecil di `globals.css`: `.aureo-card`, `.aureo-card-subtle`, `.aureo-input`, `.aureo-btn*`, `.aureo-icon-btn`, `.aureo-empty`, `.aureo-section-title`, `.aureo-page-enter`; fokus ring aksen; scrollbar & selection mengikuti tema.
+- Komponen bersama `PageHeader` dan `EmptyState` untuk keseragaman judul, deskripsi, dan empty state di semua tab.
+- Overview, Music, Focus, To-do, Shelf, Calendar, Settings dipoles memakai token tema & komponen di atas.
+- Tab Music: Listening Dashboard, lyrics container internal scroll (`overflow-anchor: none`), offset lirik dihormati di semua tampilan lirik.
+
+### Perbaikan kecil
+- Auto-scroll lirik hanya menggulir kontainer lirik (tidak melompatkan window/panel).
+- Transisi perpindahan tab MainWindow halus (`aureo-page-enter`).
+- Native date input (`datetime-local`, `date`) mengikuti tema via `color-scheme`.
+
+## v0.1.4 — Shelf Drag & Drop + Docked Notch
 
 ### Fitur Baru
-- **Drop ke pill Notch**: menarik file/folder dari Explorer ke pill Dynamic Notch otomatis membuka Notch, berpindah ke tab Shelf, dan menambahkan item ke Shelf. Border Notch menyala saat drag berada di atas pill.
-- **Drag-out dari Shelf**: item Shelf dapat ditarik keluar ke aplikasi lain (Explorer, browser untuk upload, WhatsApp, dll.) sebagai file nyata via native `DoDragDrop` (`drag` crate).
-- **Multi-select di MainWindow Shelf**: klik item memilih single, `Ctrl+Click`/`Shift+Click` menambah/mengurangi pilihan; saat drag dimulai pada item terpilih, semua item terpilih ikut ditarik.
+- Drop file dari Explorer ke pill Dynamic Notch otomatis membuka Notch, pindah ke tab Shelf, dan menambahkan item ke Shelf; border menyala saat drag di atas pill.
+- Drag-out dari Shelf: item dapat ditarik ke aplikasi lain (Explorer, browser untuk upload, WhatsApp, dll.) sebagai file nyata via native `DoDragDrop` (`drag = "2"`).
+- Multi-select di MainWindow Shelf: klik single, `Ctrl+Click`/`Shift+Click` untuk multi; drag item terpilih menarik semua item terpilih.
 - Drag-out juga tersedia di tab Shelf pada Dynamic Notch (single item).
+- Mode docked Dynamic Notch: saat `Jarak dari atas` 0–2 px, Notch menempel ke tepi atas layar dengan sudut atas datar + lengkungan cekung kiri/kanan yang menyatu (single SVG path), sudut bawah membulat. Saat ≥ 3 px kembali sebagai kapsul mengambang.
 
 ### Perbaikan
-- NotchWindow kini menangani event drag-drop langsung (tab Shelf Notch tidak lagi punya listener drag-drop sendiri; menerima drop dilakukan oleh NotchWindow).
-- Indikator drag-over pada container Notch memberi umpan balik visual saat file dibawa ke atas pill.
+- NotchWindow menangani drag-drop langsung; tab Shelf Notch tidak lagi punya listener sendiri.
+- Container Notch memberi highlight border saat file drag berada di atas pill.
 
 ### Teknis
 - Dependency baru: `drag = "2"`.
 - Command baru: `shelf_start_drag(window, paths)`.
+- Docking memakai padding samping 12 px di kiri/kanan pada window saat docked, sehingga bentuk visual tetap utuh.
 
 ## v0.1.3 — Polish UX & Stabilitas Kecil
 

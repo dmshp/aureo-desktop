@@ -14,6 +14,8 @@ import {
 import { useShelfStore } from "../../stores/shelfStore";
 import { shelfStartDrag, type ShelfItem } from "../../lib/shelf";
 import { reportError } from "../../lib/errors";
+import PageHeader from "../../components/PageHeader";
+import EmptyState from "../../components/EmptyState";
 
 export default function ShelfView() {
   const { items, addPaths, pickFiles, pickFolder, update, remove, open } =
@@ -184,29 +186,27 @@ export default function ShelfView() {
 
   return (
     <div className="max-w-5xl">
-      <div className="flex items-start justify-between gap-4 flex-wrap">
-        <div>
-          <h2 className="text-2xl font-semibold tracking-tight">Shelf</h2>
-          <p className="text-sm text-[var(--color-text-secondary)] mt-1">
-            Simpan file dan shortcut penting. Drag-and-drop dari Explorer, atau drag item ke aplikasi lain untuk menyalin file.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => pickFiles(groupInput.trim() || null)}
-            className="flex items-center gap-1.5 rounded-[var(--radius-md)] bg-[var(--color-accent)] hover:bg-[var(--color-accent-hover)] px-3 py-1.5 text-xs font-medium text-white transition-colors"
-          >
-            <Plus size={13} /> Pilih File
-          </button>
-          <button
-            onClick={() => pickFolder(groupInput.trim() || null)}
-            className="flex items-center gap-1.5 rounded-[var(--radius-md)] border border-[var(--color-border)] hover:bg-[var(--color-bg-hover)] px-3 py-1.5 text-xs transition-colors"
-          >
-            <FolderPlus size={13} /> Pilih Folder
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        title="Shelf"
+        description="Simpan file dan shortcut penting. Drag-and-drop dari Explorer, atau drag item ke aplikasi lain untuk menyalin file."
+        icon={FolderOpen}
+        actions={
+          <>
+            <button
+              onClick={() => pickFiles(groupInput.trim() || null)}
+              className="aureo-btn aureo-btn-primary"
+            >
+              <Plus size={13} /> Pilih File
+            </button>
+            <button
+              onClick={() => pickFolder(groupInput.trim() || null)}
+              className="aureo-btn aureo-btn-secondary"
+            >
+              <FolderPlus size={13} /> Pilih Folder
+            </button>
+          </>
+        }
+      />
 
       {/* Drop zone + group input */}
       <div
@@ -230,7 +230,7 @@ export default function ShelfView() {
               value={groupInput}
               onChange={(e) => setGroupInput(e.target.value)}
               placeholder="Grup untuk item baru (opsional)"
-              className="w-52 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-tertiary)] px-3 py-1.5 text-xs outline-none focus:border-[var(--color-accent)]"
+              className="aureo-input w-56 text-xs py-1"
             />
           </div>
         </div>
@@ -249,20 +249,20 @@ export default function ShelfView() {
       <div className="mt-4 flex flex-wrap items-center gap-1.5">
         <button
           onClick={() => setActiveGroup("")}
-          className={`px-3 py-1.5 rounded-[var(--radius-md)] text-xs transition-colors ${
+          className={`px-3 py-1.5 rounded-[var(--radius-md)] text-xs transition-colors border ${
             activeGroup === ""
-              ? "bg-[var(--color-bg-tertiary)] text-[var(--color-text-primary)]"
-              : "text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-secondary)]"
+              ? "bg-[var(--color-bg-tertiary)] border-[var(--color-border-strong)] text-[var(--color-text-primary)]"
+              : "border-transparent text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-secondary)]"
           }`}
         >
           Semua ({items.length})
         </button>
         <button
           onClick={() => setActiveGroup("__none__")}
-          className={`px-3 py-1.5 rounded-[var(--radius-md)] text-xs transition-colors ${
+          className={`px-3 py-1.5 rounded-[var(--radius-md)] text-xs transition-colors border ${
             activeGroup === "__none__"
-              ? "bg-[var(--color-bg-tertiary)] text-[var(--color-text-primary)]"
-              : "text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-secondary)]"
+              ? "bg-[var(--color-bg-tertiary)] border-[var(--color-border-strong)] text-[var(--color-text-primary)]"
+              : "border-transparent text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-secondary)]"
           }`}
         >
           Tanpa grup ({items.filter((i) => !i.group_name).length})
@@ -271,10 +271,10 @@ export default function ShelfView() {
           <button
             key={g}
             onClick={() => setActiveGroup(g)}
-            className={`px-3 py-1.5 rounded-[var(--radius-md)] text-xs transition-colors ${
+            className={`px-3 py-1.5 rounded-[var(--radius-md)] text-xs transition-colors border ${
               activeGroup === g
-                ? "bg-[var(--color-bg-tertiary)] text-[var(--color-text-primary)]"
-                : "text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-secondary)]"
+                ? "bg-[var(--color-bg-tertiary)] border-[var(--color-border-strong)] text-[var(--color-text-primary)]"
+                : "border-transparent text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-secondary)]"
             }`}
           >
             {g} ({items.filter((i) => i.group_name === g).length})
@@ -285,16 +285,16 @@ export default function ShelfView() {
       {/* Item list */}
       <div className="mt-4 space-y-5">
         {items.length === 0 && (
-          <div className="rounded-[var(--radius-xl)] border border-dashed border-[var(--color-border)] p-10 text-center text-sm text-[var(--color-text-tertiary)]">
-            Shelf masih kosong. Drag file dari Windows Explorer ke jendela ini atau klik “Pilih File”.
-          </div>
+          <EmptyState
+            icon={FolderOpen}
+            title="Shelf masih kosong"
+            description="Drag file dari Windows Explorer ke jendela ini atau klik Pilih File untuk menyimpan item pertama."
+          />
         )}
 
         {grouped.map(([groupName, groupItems]) => (
           <div key={groupName}>
-            <h3 className="text-xs uppercase tracking-wider text-[var(--color-text-tertiary)] mb-2">
-              {groupName}
-            </h3>
+            <h3 className="aureo-section-title mb-2">{groupName}</h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
               {groupItems.map((item) => {
                 const isEditing = editingId === item.id;
@@ -306,10 +306,10 @@ export default function ShelfView() {
                     className={`rounded-[var(--radius-lg)] border px-3.5 py-3 flex items-start gap-3 select-none cursor-grab active:cursor-grabbing transition-colors ${
                       selected
                         ? "border-[var(--color-accent)] bg-[var(--color-accent)]/5"
-                        : "border-[var(--color-border)] bg-[var(--color-bg-secondary)]"
+                        : "border-[var(--color-border)] bg-[var(--color-bg-secondary)] hover:border-[var(--color-border-strong)]"
                     }`}
                   >
-                    <div className="w-9 h-9 rounded-[var(--radius-md)] bg-[var(--color-bg-tertiary)] flex items-center justify-center shrink-0 mt-0.5">
+                    <div className="w-9 h-9 rounded-[var(--radius-md)] bg-[var(--color-bg-tertiary)] border border-[var(--color-border)] flex items-center justify-center shrink-0 mt-0.5">
                       {item.is_dir ? (
                         <FolderOpen size={16} className="text-[var(--color-accent)]" />
                       ) : (
@@ -323,24 +323,24 @@ export default function ShelfView() {
                           <input
                             value={editLabel}
                             onChange={(e) => setEditLabel(e.target.value)}
-                            className="w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-tertiary)] px-2.5 py-1 text-xs outline-none focus:border-[var(--color-accent)]"
+                            className="aureo-input w-full text-xs py-1"
                           />
                           <input
                             value={editGroup}
                             onChange={(e) => setEditGroup(e.target.value)}
                             placeholder="Grup (kosongkan untuk tanpa grup)"
-                            className="w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-tertiary)] px-2.5 py-1 text-xs outline-none focus:border-[var(--color-accent)]"
+                            className="aureo-input w-full text-xs py-1"
                           />
                           <div className="flex items-center gap-1.5">
                             <button
                               onClick={() => saveEdit(item.id)}
-                              className="flex items-center gap-1 rounded-[var(--radius-md)] bg-[var(--color-accent)] px-2 py-1 text-[11px] text-white"
+                              className="aureo-btn aureo-btn-primary py-1"
                             >
                               <Check size={11} /> Simpan
                             </button>
                             <button
                               onClick={() => setEditingId(null)}
-                              className="flex items-center gap-1 rounded-[var(--radius-md)] border border-[var(--color-border)] px-2 py-1 text-[11px]"
+                              className="aureo-btn aureo-btn-secondary py-1"
                             >
                               <X size={11} /> Batal
                             </button>
@@ -370,24 +370,24 @@ export default function ShelfView() {
                     </div>
 
                     {!isEditing && (
-                      <div className="flex items-center gap-1 shrink-0">
+                      <div className="flex items-center gap-0.5 shrink-0">
                         <button
                           onClick={() => handleOpen(item.id)}
-                          className="p-1.5 rounded-[var(--radius-md)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-hover)] transition-colors"
+                          className="aureo-icon-btn"
                           title="Buka file"
                         >
                           <ExternalLink size={14} />
                         </button>
                         <button
                           onClick={() => startEdit(item)}
-                          className="p-1.5 rounded-[var(--radius-md)] text-[var(--color-text-tertiary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-hover)] transition-colors"
+                          className="aureo-icon-btn"
                           title="Edit label/grup"
                         >
                           <Pencil size={14} />
                         </button>
                         <button
                           onClick={() => remove(item.id)}
-                          className="p-1.5 rounded-[var(--radius-md)] text-[var(--color-text-tertiary)] hover:text-[var(--color-danger)] hover:bg-[var(--color-bg-hover)] transition-colors"
+                          className="aureo-icon-btn aureo-icon-btn-danger"
                           title="Hapus dari Shelf"
                         >
                           <Trash2 size={14} />

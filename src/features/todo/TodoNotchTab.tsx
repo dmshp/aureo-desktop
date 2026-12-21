@@ -3,7 +3,7 @@ import { Check, Plus } from "lucide-react";
 import { useTodoStore } from "../../stores/todoStore";
 import { useSettingsStore } from "../../stores/settingsStore";
 
-const PRIORITY_DOT = ["#6b7280", "#f59e0b", "#ef4444"];
+const PRIORITY_DOT = ["#8b86a8", "#d99a2b", "#e05d6f"]
 
 export default function TodoNotchTab() {
   const { todos, create, toggle } = useTodoStore();
@@ -13,9 +13,15 @@ export default function TodoNotchTab() {
   const active = todos.filter((t) => !t.done);
   const doneCount = todos.filter((t) => t.done).length;
 
-  const borderColor = isLight ? "rgba(0,0,0,0.12)" : "rgba(255,255,255,0.12)";
-  const mutedBg = isLight ? "rgba(0,0,0,0.05)" : "rgba(255,255,255,0.07)";
-  const inputBg = isLight ? "rgba(0,0,0,0.04)" : "rgba(255,255,255,0.06)";
+  const borderColor = isLight
+    ? "rgba(0, 16, 91, 0.12)"
+    : "rgba(201, 181, 224, 0.14)";
+  const mutedBg = isLight
+    ? "rgba(0, 16, 91, 0.05)"
+    : "rgba(201, 181, 224, 0.08)";
+  const inputBg = isLight
+    ? "rgba(0, 16, 91, 0.04)"
+    : "rgba(201, 181, 224, 0.07)";
 
   const handleQuickAdd = async (e: React.FormEvent) => {
     e.preventDefault();

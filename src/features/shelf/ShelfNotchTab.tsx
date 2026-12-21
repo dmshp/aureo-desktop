@@ -41,8 +41,12 @@ export default function ShelfNotchTab() {
     window.addEventListener("pointerup", onUp);
   };
 
-  const borderColor = isLight ? "rgba(0,0,0,0.12)" : "rgba(255,255,255,0.12)";
-  const mutedBg = isLight ? "rgba(0,0,0,0.05)" : "rgba(255,255,255,0.07)";
+  const borderColor = isLight
+    ? "rgba(0, 16, 91, 0.12)"
+    : "rgba(201, 181, 224, 0.14)";
+  const mutedBg = isLight
+    ? "rgba(0, 16, 91, 0.05)"
+    : "rgba(201, 181, 224, 0.08)";
 
   return (
     <div className="h-full flex flex-col gap-1.5 min-h-0">

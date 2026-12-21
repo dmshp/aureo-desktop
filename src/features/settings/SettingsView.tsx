@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import type { ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import {
   Moon,
@@ -15,6 +16,7 @@ import {
 import { useSettingsStore } from "../../stores/settingsStore";
 import { reportError } from "../../lib/errors";
 import { useToastStore } from "../../stores/toastStore";
+import NumberStepper from "../../components/NumberStepper";
 
 interface BackupInfo {
   name: string;
@@ -41,7 +43,7 @@ function Row({
 }: {
   label: string;
   hint?: string;
-  children: React.ReactNode;
+  children: ReactNode;
 }) {
   return (
     <div className="flex items-center justify-between gap-4 py-3 border-b border-[var(--color-border)] last:border-b-0">
@@ -72,23 +74,14 @@ function NumberInput({
   onChange: (v: number) => void;
 }) {
   return (
-    <div className="flex items-center gap-1.5">
-      <input
-        type="number"
-        value={value}
-        min={min}
-        max={max}
-        step={step}
-        onChange={(e) => {
-          const n = Number(e.target.value);
-          if (Number.isFinite(n)) onChange(Math.min(max, Math.max(min, n)));
-        }}
-        className="w-20 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-tertiary)] px-2 py-1.5 text-sm font-mono outline-none focus:border-[var(--color-accent)]"
-      />
-      {suffix && (
-        <span className="text-xs text-[var(--color-text-tertiary)]">{suffix}</span>
-      )}
-    </div>
+    <NumberStepper
+      value={value}
+      min={min}
+      max={max}
+      step={step}
+      suffix={suffix}
+      onChange={onChange}
+    />
   );
 }
 
@@ -150,7 +143,6 @@ export default function SettingsView() {
     invoke<string>("get_db_path").then(setDbPath).catch(() => {});
     loadBackups();
 
-    // Sinkronkan toggle startup dengan status autostart Windows yang sebenarnya
     (async () => {
       try {
         const osEnabled = await invoke<boolean>("get_autostart_status");
@@ -162,6 +154,7 @@ export default function SettingsView() {
         console.error("sync autostart failed:", e);
       }
     })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -200,7 +193,7 @@ export default function SettingsView() {
     }
   };
 
-    const handleDeleteBackup = async (path: string) => {
+  const handleDeleteBackup = async (path: string) => {
     try {
       await invoke("delete_backup", { path });
       setConfirmDeletePath(null);
@@ -250,13 +243,11 @@ export default function SettingsView() {
     <div className="max-w-2xl">
       <h2 className="text-2xl font-semibold tracking-tight">Settings</h2>
       <p className="text-sm text-[var(--color-text-secondary)] mt-1">
-        Semua pengaturan disimpan permanen di SQLite dan langsung diterapkan ke Main & Notch.
+        Semua pengaturan disimpan permanen di SQLite dan langsung diterapkan ke Main &amp; Notch.
       </p>
 
-      <section className="mt-6 rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-bg-secondary)] px-5">
-        <h3 className="text-xs uppercase tracking-wider text-[var(--color-text-tertiary)] pt-4 pb-2">
-          Appearance
-        </h3>
+      <section className="mt-6 aureo-card px-5">
+        <h3 className="aureo-section-title pt-4 pb-2">Appearance</h3>
 
         <Row label="Tema" hint="Dark atau Light, sinkron di Main window dan Dynamic Notch">
           <div className="flex rounded-[var(--radius-md)] border border-[var(--color-border)] overflow-hidden">
@@ -291,10 +282,8 @@ export default function SettingsView() {
         </Row>
       </section>
 
-      <section className="mt-4 rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-bg-secondary)] px-5">
-        <h3 className="text-xs uppercase tracking-wider text-[var(--color-text-tertiary)] pt-4 pb-2">
-          Dynamic Notch
-        </h3>
+      <section className="mt-4 aureo-card px-5">
+        <h3 className="aureo-section-title pt-4 pb-2">Dynamic Notch</h3>
 
         <Row label="Pin" hint="Saat aktif, Notch tidak mengecil ketika kursor keluar">
           <Toggle
@@ -337,32 +326,7 @@ export default function SettingsView() {
           />
         </Row>
 
-        <Row label="Jarak dari atas" hint="Offset vertikal dari tepi atas monitor (px)">
-          <NumberInput
-            value={settings.notch_top_offset}
-            min={0}
-            max={120}
-            suffix="px"
-            onChange={(v) => set("notch_top_offset", v)}
-          />
-        </Row>
-
-        <Row label="Opacity" hint="Transparansi latar Notch (0.75 – 1.0)">
-          <input
-            type="range"
-            min={0.75}
-            max={1}
-            step={0.01}
-            value={settings.notch_opacity}
-            onChange={(e) => set("notch_opacity", Number(e.target.value))}
-            className="w-32 accent-[var(--color-accent)]"
-          />
-          <span className="text-xs font-mono w-10 text-right">
-            {settings.notch_opacity.toFixed(2)}
-          </span>
-        </Row>
-
-                <Row
+        <Row
           label="Lebar compact (mode lirik)"
           hint="Lebar pill Notch saat mode lirik aktif di compact bar"
         >
@@ -387,11 +351,63 @@ export default function SettingsView() {
             onChange={(v) => set("notch_lyrics_height", v)}
           />
         </Row>
+
+        <Row
+          label="Jarak dari atas"
+          hint="Offset vertikal dari tepi atas monitor (px). Nilai 0–2 px membuat Notch menempel dan menyatu dengan frame atas"
+        >
+          <NumberInput
+            value={settings.notch_top_offset}
+            min={0}
+            max={120}
+            suffix="px"
+            onChange={(v) => set("notch_top_offset", v)}
+          />
+        </Row>
+                <Row
+          label="Radius sudut"
+          hint="Kelengkungan pojok Notch saat docked dan panel expanded (px)"
+        >
+          <NumberInput
+            value={settings.notch_corner_radius}
+            min={8}
+            max={36}
+            suffix="px"
+            onChange={(v) => set("notch_corner_radius", v)}
+          />
+        </Row>
+
+        <Row
+          label="Lekukan atas (docked)"
+          hint="Lebar lengkungan cekung kiri/kanan atas saat Notch menempel di tepi atas. 0 = lurus tanpa lekukan"
+        >
+          <NumberInput
+            value={settings.notch_docked_flare}
+            min={0}
+            max={24}
+            suffix="px"
+            onChange={(v) => set("notch_docked_flare", v)}
+          />
+        </Row>
+
+        <Row label="Opacity" hint="Transparansi latar Notch (0.75 – 1.0)">
+          <input
+            type="range"
+            min={0.75}
+            max={1}
+            step={0.01}
+            value={settings.notch_opacity}
+            onChange={(e) => set("notch_opacity", Number(e.target.value))}
+            className="w-32 accent-[var(--color-accent)]"
+          />
+          <span className="text-xs font-mono w-10 text-right tabular-nums">
+            {settings.notch_opacity.toFixed(2)}
+          </span>
+        </Row>
       </section>
-            <section className="mt-4 rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-bg-secondary)] px-5">
-        <h3 className="text-xs uppercase tracking-wider text-[var(--color-text-tertiary)] pt-4 pb-2">
-          Music & Lyrics
-        </h3>
+
+      <section className="mt-4 aureo-card px-5">
+        <h3 className="aureo-section-title pt-4 pb-2">Music &amp; Lyrics</h3>
 
         <div className="py-3">
           <p className="text-sm font-medium">Tampilkan lirik lebih awal</p>
@@ -422,10 +438,9 @@ export default function SettingsView() {
           </div>
         </div>
       </section>
-      <section className="mt-4 rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-bg-secondary)] px-5">
-        <h3 className="text-xs uppercase tracking-wider text-[var(--color-text-tertiary)] pt-4 pb-2">
-          Windows Integration
-        </h3>
+
+      <section className="mt-4 aureo-card px-5">
+        <h3 className="aureo-section-title pt-4 pb-2">Windows Integration</h3>
 
         <Row
           label="Mulai saat Windows menyala"
@@ -453,7 +468,7 @@ export default function SettingsView() {
             value={hotkeyDraft}
             onChange={(e) => setHotkeyDraft(e.target.value)}
             placeholder="Alt+Space"
-            className="w-36 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-tertiary)] px-2 py-1.5 text-xs font-mono outline-none focus:border-[var(--color-accent)]"
+            className="aureo-input w-36 font-mono text-xs py-1"
           />
           <button
             type="button"
@@ -463,17 +478,14 @@ export default function SettingsView() {
               !hotkeyDraft.trim() ||
               hotkeyDraft.trim() === settings.hotkey_toggle_notch
             }
-            className="rounded-[var(--radius-md)] bg-[var(--color-accent)] hover:bg-[var(--color-accent-hover)] disabled:opacity-50 px-2.5 py-1.5 text-xs font-medium text-white transition-colors"
+            className="aureo-btn aureo-btn-primary py-1.5"
           >
             {hotkeyApplying ? "…" : "Terapkan"}
           </button>
         </Row>
 
         <Row label="Tes notifikasi Windows" hint="Kirim notifikasi native untuk verifikasi">
-          <button
-            onClick={handleTestNotif}
-            className="flex items-center gap-1.5 rounded-[var(--radius-md)] border border-[var(--color-border)] hover:bg-[var(--color-bg-hover)] px-3 py-1.5 text-xs transition-colors"
-          >
+          <button onClick={handleTestNotif} className="aureo-btn aureo-btn-secondary">
             <Bell size={13} /> Tes Notifikasi
           </button>
         </Row>
@@ -484,17 +496,15 @@ export default function SettingsView() {
         >
           <button
             onClick={handleRepositionPrimary}
-            className="flex items-center gap-1.5 rounded-[var(--radius-md)] border border-[var(--color-border)] hover:bg-[var(--color-bg-hover)] px-3 py-1.5 text-xs transition-colors"
+            className="aureo-btn aureo-btn-secondary"
           >
             <Monitor size={13} /> Pusatkan Notch
           </button>
         </Row>
       </section>
 
-      <section className="mt-4 rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-bg-secondary)] px-5">
-        <h3 className="text-xs uppercase tracking-wider text-[var(--color-text-tertiary)] pt-4 pb-2">
-          Data & Backup
-        </h3>
+      <section className="mt-4 aureo-card px-5">
+        <h3 className="aureo-section-title pt-4 pb-2">Data &amp; Backup</h3>
 
         <Row label="Lokasi database" hint={dbPath || "…"}>
           <Database size={16} className="text-[var(--color-text-tertiary)]" />
@@ -507,7 +517,7 @@ export default function SettingsView() {
           <button
             onClick={handleBackup}
             disabled={busy}
-            className="flex items-center gap-1.5 rounded-[var(--radius-md)] bg-[var(--color-accent)] hover:bg-[var(--color-accent-hover)] disabled:opacity-50 px-3 py-1.5 text-xs font-medium text-white transition-colors"
+            className="aureo-btn aureo-btn-primary"
           >
             <FolderDown size={13} />
             {busy ? "Membuat backup…" : "Buat Backup"}
@@ -523,13 +533,11 @@ export default function SettingsView() {
 
         <div className="py-3 border-t border-[var(--color-border)]">
           <div className="flex items-center justify-between mb-2">
-            <p className="text-xs uppercase tracking-wider text-[var(--color-text-tertiary)]">
-              Daftar Backup
-            </p>
+            <p className="aureo-section-title">Daftar Backup</p>
             <button
               type="button"
               onClick={loadBackups}
-              className="flex items-center gap-1 rounded-[var(--radius-md)] border border-[var(--color-border)] hover:bg-[var(--color-bg-hover)] px-2 py-1 text-[11px] transition-colors"
+              className="aureo-btn aureo-btn-secondary py-1"
             >
               <RefreshCw size={11} className={backupsLoading ? "animate-spin" : ""} />
               Refresh
@@ -569,14 +577,14 @@ export default function SettingsView() {
                       type="button"
                       onClick={() => handleRestore(b.path)}
                       disabled={restoring}
-                      className="rounded-[var(--radius-md)] bg-[var(--color-danger)] hover:opacity-90 disabled:opacity-50 px-2 py-1 text-[11px] text-white"
+                      className="aureo-btn aureo-btn-danger py-1"
                     >
                       {restoring ? "Memulihkan…" : "Ya, restore"}
                     </button>
                     <button
                       type="button"
                       onClick={() => setConfirmRestorePath(null)}
-                      className="rounded-[var(--radius-md)] border border-[var(--color-border)] px-2 py-1 text-[11px]"
+                      className="aureo-btn aureo-btn-secondary py-1"
                     >
                       Batal
                     </button>
@@ -586,14 +594,14 @@ export default function SettingsView() {
                     <button
                       type="button"
                       onClick={() => handleDeleteBackup(b.path)}
-                      className="rounded-[var(--radius-md)] bg-[var(--color-danger)] hover:opacity-90 px-2 py-1 text-[11px] text-white"
+                      className="aureo-btn aureo-btn-danger py-1"
                     >
                       Ya, hapus
                     </button>
                     <button
                       type="button"
                       onClick={() => setConfirmDeletePath(null)}
-                      className="rounded-[var(--radius-md)] border border-[var(--color-border)] px-2 py-1 text-[11px]"
+                      className="aureo-btn aureo-btn-secondary py-1"
                     >
                       Batal
                     </button>
@@ -604,14 +612,14 @@ export default function SettingsView() {
                       type="button"
                       onClick={() => setConfirmRestorePath(b.path)}
                       disabled={restoring}
-                      className="flex items-center gap-1 rounded-[var(--radius-md)] border border-[var(--color-border)] hover:bg-[var(--color-bg-hover)] px-2 py-1 text-[11px] transition-colors"
+                      className="aureo-btn aureo-btn-secondary py-1"
                     >
                       <RotateCcw size={12} /> Restore
                     </button>
                     <button
                       type="button"
                       onClick={() => setConfirmDeletePath(b.path)}
-                      className="flex items-center justify-center rounded-[var(--radius-md)] border border-[var(--color-border)] hover:bg-[var(--color-bg-hover)] p-1.5 text-[var(--color-text-tertiary)] hover:text-[var(--color-danger)] transition-colors"
+                      className="aureo-icon-btn aureo-icon-btn-danger"
                       title="Hapus file backup"
                     >
                       <Trash2 size={12} />
