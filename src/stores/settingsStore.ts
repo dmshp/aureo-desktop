@@ -1,50 +1,61 @@
 import { create } from "zustand";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { reportError } from "../lib/errors";
 
 export interface AureoSettings {
   theme: "dark" | "light";
+  theme_accent: "indigo" | "aurora" | "ember" | "emerald" | "monochrome";
   notch_pinned: boolean;
   notch_compact_width: number;
   notch_compact_height: number;
   notch_expanded_width: number;
   notch_expanded_height: number;
+  notch_compact_lyrics_width: number;
+  notch_lyrics_height: number;
   notch_top_offset: number;
+  notch_corner_radius: number;
+  notch_docked_flare: number;
   notch_opacity: number;
+  notch_lyrics_mode: boolean;
+  notch_horizontal_align: "center" | "left" | "right";
+  notch_auto_hide_fullscreen: boolean;
   animations_enabled: boolean;
   startup_enabled: boolean;
   notifications_enabled: boolean;
+  close_to_tray: boolean;
   hotkey_toggle_notch: string;
-  update_manifest_url: string;
-  notch_lyrics_mode: boolean;
-  notch_compact_lyrics_width: number;
-  notch_lyrics_height: number;
   lyrics_offset_ms: number;
-  notch_corner_radius: number;
-  notch_docked_flare: number;
+  focus_sound: "beep" | "chime" | "silent";
+  ui_last_tab: string;
+  update_manifest_url: string;
 }
 
 export const DEFAULT_SETTINGS: AureoSettings = {
   theme: "dark",
+  theme_accent: "indigo",
   notch_pinned: false,
   notch_compact_width: 280,
   notch_compact_height: 44,
   notch_expanded_width: 460,
   notch_expanded_height: 220,
+  notch_compact_lyrics_width: 420,
+  notch_lyrics_height: 340,
   notch_top_offset: 6,
+  notch_corner_radius: 22,
+  notch_docked_flare: 12,
   notch_opacity: 0.94,
+  notch_lyrics_mode: false,
+  notch_horizontal_align: "center",
+  notch_auto_hide_fullscreen: true,
   animations_enabled: true,
   startup_enabled: false,
   notifications_enabled: true,
+  close_to_tray: true,
   hotkey_toggle_notch: "Alt+Space",
-  update_manifest_url: "",
-  notch_lyrics_mode: false,
-  notch_compact_lyrics_width: 420,
-  notch_lyrics_height: 340,
   lyrics_offset_ms: 0,
-  notch_corner_radius: 22,
-  notch_docked_flare: 12,
+  focus_sound: "beep",
+  ui_last_tab: "overview",
+  update_manifest_url: "",
 };
 
 interface SettingsState {
@@ -69,6 +80,10 @@ function applyTheme(theme: "dark" | "light") {
   document.documentElement.dataset.theme = theme;
 }
 
+function applyAccent(accent: string) {
+  document.documentElement.dataset.accent = accent || "indigo";
+}
+
 export const useSettingsStore = create<SettingsState>((set, get) => ({
   settings: { ...DEFAULT_SETTINGS },
   loaded: false,
@@ -85,19 +100,18 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       });
 
       applyTheme(next.theme);
+      applyAccent(next.theme_accent);
       set({ settings: next, loaded: true });
 
-      // Pastikan geometri notch mengikuti setting yang tersimpan
       try {
         await invoke("notch_reposition");
-      } catch {
-        // window notch mungkin belum siap
-      }
-      } catch (e) {
-        reportError("Gagal memuat pengaturan", e);
-        applyTheme(get().settings.theme);
-        set({ loaded: true });
-      }
+      } catch {}
+    } catch (e) {
+      console.error("settings load failed:", e);
+      applyTheme(get().settings.theme);
+      applyAccent(get().settings.theme_accent);
+      set({ loaded: true });
+    }
   },
 
   set: async (key, value) => {
@@ -106,16 +120,18 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     set({ settings: next });
 
     if (key === "theme") applyTheme(value as "dark" | "light");
+    if (key === "theme_accent") applyAccent(value as string);
 
     try {
       await invoke("set_setting", {
         key,
-        value: typeof value === "boolean" ? String(value) : String(value),
+        value: String(value),
       });
     } catch (e) {
       console.error(`set_setting(${String(key)}) failed:`, e);
       set({ settings: prev });
       if (key === "theme") applyTheme(prev.theme);
+      if (key === "theme_accent") applyAccent(prev.theme_accent);
     }
   },
 
@@ -127,10 +143,10 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     const next = { ...current, [typedKey]: parsed };
     set({ settings: next });
     if (typedKey === "theme") applyTheme(parsed as "dark" | "light");
+    if (typedKey === "theme_accent") applyAccent(parsed as string);
   },
 }));
 
-// Dengarkan perubahan dari window lain
 export function subscribeSettingsEvents() {
   let unlisten: (() => void) | null = null;
 

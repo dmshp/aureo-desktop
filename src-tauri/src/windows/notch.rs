@@ -3,6 +3,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, WebviewWindow};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut};
+use windows::Win32::UI::Shell::{
+    SHQueryUserNotificationState, QUNS_BUSY, QUNS_PRESENTATION_MODE,
+    QUNS_RUNNING_D3D_FULL_SCREEN,
+};
 
 pub const DEFAULT_COMPACT_W: f64 = 280.0;
 pub const DEFAULT_COMPACT_H: f64 = 44.0;
@@ -12,6 +16,7 @@ pub const DEFAULT_EXPANDED_H: f64 = 220.0;
 pub const DEFAULT_LYRICS_H: f64 = 340.0;
 pub const DEFAULT_TOP_OFFSET: f64 = 6.0;
 pub const DEFAULT_DOCKED_FLARE: f64 = 12.0;
+pub const HORIZONTAL_MARGIN: f64 = 12.0;
 
 pub struct NotchUiState {
     pub expanded: AtomicBool,
@@ -33,6 +38,13 @@ fn docked_flare(conn: &Connection) -> f64 {
     crate::settings::f64_or(conn, "notch_docked_flare", DEFAULT_DOCKED_FLARE).clamp(0.0, 28.0)
 }
 
+fn horizontal_align(conn: &Connection) -> String {
+    crate::settings::get(conn, "notch_horizontal_align")
+        .ok()
+        .flatten()
+        .unwrap_or_else(|| "center".to_string())
+}
+
 pub fn init(app: &AppHandle, db: &Mutex<Connection>) -> Result<(), String> {
     let win = app
         .get_webview_window("notch")
@@ -44,8 +56,9 @@ pub fn init(app: &AppHandle, db: &Mutex<Connection>) -> Result<(), String> {
     let (w, h) = compact_size(&conn);
     let top_offset = crate::settings::f64_or(&conn, "notch_top_offset", DEFAULT_TOP_OFFSET);
     let flare = docked_flare(&conn);
+    let align = horizontal_align(&conn);
 
-    apply_geometry(&win, w, h, top_offset, flare)
+    apply_geometry(&win, w, h, top_offset, flare, &align)
 }
 
 pub fn reposition_to_primary(app: &AppHandle, db: &Mutex<Connection>) -> Result<(), String> {
@@ -73,9 +86,10 @@ pub fn reposition_to_primary(app: &AppHandle, db: &Mutex<Connection>) -> Result<
     let (w, h) = current_size(&conn, expanded, compact_lyrics, &tab);
     let top_offset = crate::settings::f64_or(&conn, "notch_top_offset", DEFAULT_TOP_OFFSET);
     let flare = docked_flare(&conn);
+    let align = horizontal_align(&conn);
     drop(conn);
 
-    apply_geometry(&win, w, h, top_offset, flare)?;
+    apply_geometry(&win, w, h, top_offset, flare, &align)?;
     let _ = win.show();
     Ok(())
 }
@@ -116,8 +130,9 @@ pub fn set_expanded(
     let (w, h) = current_size(&conn, expanded, cl, &tab);
     let top_offset = crate::settings::f64_or(&conn, "notch_top_offset", DEFAULT_TOP_OFFSET);
     let flare = docked_flare(&conn);
+    let align = horizontal_align(&conn);
 
-    apply_geometry(&win, w, h, top_offset, flare)?;
+    apply_geometry(&win, w, h, top_offset, flare, &align)?;
     let _ = win.show();
     let _ = app.emit("notch-expanded-changed", expanded);
     Ok(())
@@ -172,6 +187,66 @@ pub fn apply_hotkey(
 
     println!("[aureo] global hotkey aktif: {clean}");
     Ok(())
+}
+
+pub fn spawn_fullscreen_watcher(app: AppHandle) {
+    std::thread::spawn(move || {
+        let mut last_hidden = false;
+        loop {
+            std::thread::sleep(std::time::Duration::from_millis(1500));
+
+            let enabled = {
+                let db = app.try_state::<Mutex<Connection>>();
+                db.and_then(|d| {
+                    d.lock().ok().map(|c| {
+                        crate::settings::get(&c, "notch_auto_hide_fullscreen")
+                            .ok()
+                            .flatten()
+                            .map(|v| v != "false" && v != "0")
+                            .unwrap_or(true)
+                    })
+                })
+                .unwrap_or(true)
+            };
+
+            if !enabled {
+                if last_hidden {
+                    if let Some(win) = app.get_webview_window("notch") {
+                        let _ = win.show();
+                    }
+                    last_hidden = false;
+                }
+                continue;
+            }
+
+            let fullscreen = is_foreground_fullscreen();
+
+            if fullscreen && !last_hidden {
+                if let Some(win) = app.get_webview_window("notch") {
+                    let _ = win.hide();
+                }
+                last_hidden = true;
+            } else if !fullscreen && last_hidden {
+                if let Some(win) = app.get_webview_window("notch") {
+                    let _ = win.show();
+                }
+                last_hidden = false;
+            }
+        }
+    });
+}
+
+fn is_foreground_fullscreen() -> bool {
+    unsafe {
+        match SHQueryUserNotificationState() {
+            Ok(state) => {
+                state == QUNS_BUSY
+                    || state == QUNS_RUNNING_D3D_FULL_SCREEN
+                    || state == QUNS_PRESENTATION_MODE
+            }
+            Err(_) => false,
+        }
+    }
 }
 
 fn current_size(
@@ -229,6 +304,7 @@ fn apply_geometry(
     logical_h: f64,
     top_offset: f64,
     flare: f64,
+    align: &str,
 ) -> Result<(), String> {
     let docked = top_offset <= 2.0;
     let window_w = if docked {
@@ -250,15 +326,28 @@ fn apply_geometry(
         let m_size = m.size();
         let m_pos = m.position();
 
-        let w_phys = (window_w * scale).round() as i32;
-        let x = m_pos.x + ((m_size.width as i32 - w_phys) / 2).max(0);
+        let pill_w_phys = (logical_w * scale).round() as i32;
+        let flare_phys = if docked {
+            (flare * scale).round() as i32
+        } else {
+            0
+        };
+        let margin_phys = (HORIZONTAL_MARGIN * scale).round() as i32;
+
+        let pill_left_x = match align {
+            "left" => m_pos.x + margin_phys,
+            "right" => m_pos.x + m_size.width as i32 - pill_w_phys - margin_phys,
+            _ => m_pos.x + ((m_size.width as i32 - pill_w_phys) / 2),
+        };
+
+        let window_x = pill_left_x - flare_phys;
         let y = if docked {
             m_pos.y
         } else {
             m_pos.y + (top_offset.clamp(0.0, 120.0) * scale).round() as i32
         };
 
-        win.set_position(PhysicalPosition::new(x, y))
+        win.set_position(PhysicalPosition::new(window_x, y))
             .map_err(|e| e.to_string())?;
     }
 

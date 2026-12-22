@@ -274,6 +274,32 @@ export default function SettingsView() {
           </div>
         </Row>
 
+                <Row label="Aksen warna" hint="Warna utama untuk tombol, tab aktif, ring timer, dan progress">
+          <div className="flex rounded-[var(--radius-md)] border border-[var(--color-border)] overflow-hidden">
+            {(
+              [
+                { value: "indigo", label: "Indigo" },
+                { value: "aurora", label: "Aurora" },
+                { value: "ember", label: "Ember" },
+                { value: "emerald", label: "Emerald" },
+                { value: "monochrome", label: "Mono" },
+              ] as const
+            ).map((a) => (
+              <button
+                key={a.value}
+                onClick={() => set("theme_accent", a.value)}
+                className={`px-2.5 py-1.5 text-xs ${
+                  settings.theme_accent === a.value
+                    ? "bg-[var(--color-accent)] text-white"
+                    : "bg-transparent text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-hover)]"
+                }`}
+              >
+                {a.label}
+              </button>
+            ))}
+          </div>
+        </Row>
+
         <Row label="Animasi" hint="Matikan untuk mengurangi transisi di Notch">
           <Toggle
             checked={settings.animations_enabled}
@@ -364,7 +390,40 @@ export default function SettingsView() {
             onChange={(v) => set("notch_top_offset", v)}
           />
         </Row>
-                <Row
+                <Row label="Posisi horizontal" hint="Sejajar tengah, kiri, atau kanan monitor aktif">
+          <div className="flex rounded-[var(--radius-md)] border border-[var(--color-border)] overflow-hidden">
+            {(
+              [
+                { value: "center", label: "Tengah" },
+                { value: "left", label: "Kiri" },
+                { value: "right", label: "Kanan" },
+              ] as const
+            ).map((a) => (
+              <button
+                key={a.value}
+                onClick={() => set("notch_horizontal_align", a.value)}
+                className={`px-3 py-1.5 text-xs ${
+                  settings.notch_horizontal_align === a.value
+                    ? "bg-[var(--color-accent)] text-white"
+                    : "bg-transparent text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-hover)]"
+                }`}
+              >
+                {a.label}
+              </button>
+            ))}
+          </div>
+        </Row>
+
+        <Row
+          label="Sembunyikan saat aplikasi lain fullscreen"
+          hint="Notch otomatis hilang ketika ada aplikasi fullscreen di monitor yang sama"
+        >
+          <Toggle
+            checked={settings.notch_auto_hide_fullscreen}
+            onChange={(v) => set("notch_auto_hide_fullscreen", v)}
+          />
+        </Row>
+        <Row
           label="Radius sudut"
           hint="Kelengkungan pojok Notch saat docked dan panel expanded (px)"
         >
@@ -439,6 +498,37 @@ export default function SettingsView() {
         </div>
       </section>
 
+            <section className="mt-4 aureo-card px-5">
+        <h3 className="aureo-section-title pt-4 pb-2">Focus Timer</h3>
+        <div className="py-3">
+          <p className="text-sm font-medium">Suara notifikasi sesi selesai</p>
+          <p className="text-xs text-[var(--color-text-tertiary)] mt-0.5">
+            Hanya berlaku bila Notifikasi Windows aktif
+          </p>
+          <div className="mt-3 flex rounded-[var(--radius-md)] border border-[var(--color-border)] overflow-hidden">
+            {(
+              [
+                { value: "beep", label: "Beep" },
+                { value: "chime", label: "Chime" },
+                { value: "silent", label: "Senyap" },
+              ] as const
+            ).map((s) => (
+              <button
+                key={s.value}
+                onClick={() => set("focus_sound", s.value)}
+                className={`flex-1 px-3 py-1.5 text-xs ${
+                  settings.focus_sound === s.value
+                    ? "bg-[var(--color-accent)] text-white"
+                    : "bg-transparent text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-hover)]"
+                }`}
+              >
+                {s.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
+
       <section className="mt-4 aureo-card px-5">
         <h3 className="aureo-section-title pt-4 pb-2">Windows Integration</h3>
 
@@ -449,6 +539,17 @@ export default function SettingsView() {
           <Toggle
             checked={settings.startup_enabled}
             onChange={(v) => set("startup_enabled", v)}
+          />
+        </Row>
+
+
+        <Row
+          label="Tutup ke tray"
+          hint="Aktif: tombol × menyembunyikan ke tray. Mati: tombol × keluar dari aplikasi"
+        >
+          <Toggle
+            checked={settings.close_to_tray}
+            onChange={(v) => set("close_to_tray", v)}
           />
         </Row>
 

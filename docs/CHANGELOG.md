@@ -4,6 +4,43 @@
 ```markdown
 # Changelog
 
+## v0.1.6a — Lifecycle, Settings & Polish
+
+### Window & Lifecycle
+- Single-instance lock: menjalankan Aureo lagi saat sudah berjalan hanya memfokuskan MainWindow yang ada.
+- Posisi MainWindow disimpan di SQLite dan dipulihkan saat start (dengan validasi masih di monitor aktif).
+- Setting `Tutup ke tray` (default ON): saat OFF, tombol × keluar penuh dari aplikasi.
+- Tab terakhir yang dibuka disimpan dan dipulihkan saat aplikasi dibuka kembali.
+
+### Navigasi & UI
+- Shortcut `Ctrl+1..7` untuk pindah tab di MainWindow; `Ctrl+W` menutup jendela (mengikuti mode `Tutup ke tray`).
+- Sidebar menampilkan versi aplikasi di footer; indikator garis aksen pada item aktif.
+
+### Dynamic Notch
+- **Posisi horizontal** preset: Tengah / Kiri / Kanan (default Tengah).
+- **Auto-hide saat aplikasi lain fullscreen** di monitor yang sama (deteksi via `SHQueryUserNotificationState`, polling 1,5 s).
+- Radius sudut & lekukan atas docked dari v0.1.5 disinkronkan dengan alignment baru.
+
+### Listening Dashboard
+- Range **Semua** ditambahkan di samping Hari ini / Minggu ini / Bulan ini / Custom.
+
+### Lirik
+- Tombol cepat `−0.3s` / `+0.3s` di tab Music untuk mengubah offset lirik tanpa membuka Settings.
+
+### Focus Timer
+- Pilihan suara notifikasi sesi selesai: Beep / Chime / Senyap (setting `focus_sound`).
+
+### NumberStepper
+- Tekan-tahan pada tombol −/+ kini makin cepat setelah beberapa tick (akselerasi 70ms → 45ms → 25ms) dan berhenti otomatis di min/max.
+
+### Tema
+- Preset aksen warna: Indigo (default), Aurora, Ember, Emerald, Monochrome — memengaruhi tombol utama, tab aktif, ring timer, progress bar, dan highlight lirik; memiliki varian light mode.
+
+### Teknis
+- Dependency baru: `tauri-plugin-single-instance = "2"`.
+- Fitur crate `windows` ditambah `Win32_UI_Shell` (deteksi fullscreen).
+- `reminder::spawn_worker` kembali dipanggil di setup agar pengingat to-do jatuh tempo aktif (tanpa warning dead code).
+
 ## v0.1.5 — Visual Identity Aureo
 
 ### Tema & Logo

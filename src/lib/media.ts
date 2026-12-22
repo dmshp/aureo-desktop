@@ -89,7 +89,7 @@ export function formatTrackTime(ms: number): string {
 }
 
 export const musicDashboardGet = (input: {
-  range: "today" | "week" | "month" | "custom";
+  range: "today" | "week" | "month" | "all" | "custom";
   from?: string | null;
   to?: string | null;
 }) =>

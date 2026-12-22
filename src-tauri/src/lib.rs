@@ -1,9 +1,9 @@
 use rusqlite::Connection;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Mutex;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Emitter, Manager, WindowEvent};
+use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, WindowEvent};
 use tauri_plugin_autostart::ManagerExt as AutostartManagerExt;
 use tauri_plugin_global_shortcut::ShortcutState;
 
@@ -12,15 +12,17 @@ mod db;
 mod focus;
 mod lyrics;
 mod media;
-mod settings;
-mod shelf;
-mod todo;
-mod windows;
 mod notes;
 mod reminder;
+mod settings;
+mod shelf;
 mod system;
+mod todo;
+mod windows;
 
 static QUITTING: AtomicBool = AtomicBool::new(false);
+static APP_READY: AtomicBool = AtomicBool::new(false);
+static LAST_POSITION_SAVE: AtomicU64 = AtomicU64::new(0);
 
 fn show_main_window(app: &AppHandle) {
     if let Some(win) = app.get_webview_window("main") {
@@ -30,9 +32,25 @@ fn show_main_window(app: &AppHandle) {
     }
 }
 
+fn read_close_to_tray(app: &AppHandle) -> bool {
+    if let Some(db) = app.try_state::<Mutex<Connection>>() {
+        if let Ok(conn) = db.lock() {
+            return crate::settings::get(&conn, "close_to_tray")
+                .ok()
+                .flatten()
+                .map(|v| v != "false" && v != "0")
+                .unwrap_or(true);
+        }
+    }
+    true
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            show_main_window(app);
+        }))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
@@ -52,14 +70,49 @@ pub fn run() {
             let conn = db::init(app.handle())?;
             app.manage(Mutex::new(conn));
             app.manage(windows::notch::NotchUiState::default());
-            // app.manage(reminder::ReminderState::default());
 
             let db_state = app.state::<Mutex<Connection>>();
             if let Err(e) = windows::notch::init(app.handle(), db_state.inner()) {
                 eprintln!("[aureo] notch init error: {e}");
             }
 
-            // Sinkronkan autostart & global hotkey dari database
+            // Restore posisi MainWindow dari DB (jika masih di monitor yang valid)
+            if let Some(win) = app.get_webview_window("main") {
+                let saved_pos = {
+                    let conn = db_state.lock().ok();
+                    conn.and_then(|c| {
+                        let x = crate::settings::get(&c, "main_window_x")
+                            .ok()
+                            .flatten()
+                            .and_then(|v| v.parse::<i32>().ok());
+                        let y = crate::settings::get(&c, "main_window_y")
+                            .ok()
+                            .flatten()
+                            .and_then(|v| v.parse::<i32>().ok());
+                        match (x, y) {
+                            (Some(x), Some(y)) => Some((x, y)),
+                            _ => None,
+                        }
+                    })
+                };
+
+                if let Some((x, y)) = saved_pos {
+                    let monitors = win.available_monitors().unwrap_or_default();
+                    let on_screen = monitors.iter().any(|m| {
+                        let mp = m.position();
+                        let ms = m.size();
+                        x >= mp.x
+                            && x < mp.x + ms.width as i32
+                            && y >= mp.y
+                            && y < mp.y + ms.height as i32
+                    });
+                    if on_screen {
+                        let _ = win.set_position(PhysicalPosition::new(x, y));
+                    }
+                }
+            }
+
+            // Sinkronkan autostart & hotkey dari DB
             let startup_enabled = {
                 let conn = db_state.lock().ok();
                 conn.and_then(|c| crate::settings::get(&c, "startup_enabled").ok().flatten())
@@ -72,21 +125,31 @@ pub fn run() {
 
             let hotkey = {
                 let conn = db_state.lock().ok();
-                conn.and_then(|c| crate::settings::get(&c, "hotkey_toggle_notch").ok().flatten())
-                    .unwrap_or_else(|| "Alt+Space".to_string())
+                conn.and_then(|c| {
+                    crate::settings::get(&c, "hotkey_toggle_notch")
+                        .ok()
+                        .flatten()
+                })
+                .unwrap_or_else(|| "Alt+Space".to_string())
             };
             windows::notch::register_hotkey(app.handle(), &hotkey);
 
             focus::spawn_worker(app.handle().clone());
             media::spawn_worker(app.handle().clone());
             reminder::spawn_worker(app.handle().clone());
+            windows::notch::spawn_fullscreen_watcher(app.handle().clone());
 
-            // System tray
+            // Tray
             let show_i = MenuItem::with_id(app, "show", "Tampilkan Aureo", true, None::<&str>)?;
             let toggle_notch_i =
                 MenuItem::with_id(app, "toggle_notch", "Toggle Dynamic Notch", true, None::<&str>)?;
-            let reposition_i =
-                MenuItem::with_id(app, "reposition_notch", "Pusatkan Notch (Monitor Utama)", true, None::<&str>)?;
+            let reposition_i = MenuItem::with_id(
+                app,
+                "reposition_notch",
+                "Pusatkan Notch (Monitor Utama)",
+                true,
+                None::<&str>,
+            )?;
             let settings_i = MenuItem::with_id(app, "settings", "Settings", true, None::<&str>)?;
             let quit_i = MenuItem::with_id(app, "quit", "Keluar", true, None::<&str>)?;
 
@@ -143,14 +206,57 @@ pub fn run() {
                 })
                 .build(app)?;
 
+            APP_READY.store(true, Ordering::Relaxed);
             Ok(())
         })
         .on_window_event(|window, event| {
-            if let WindowEvent::CloseRequested { api, .. } = event {
-                if window.label() == "main" && !QUITTING.load(Ordering::Relaxed) {
-                    api.prevent_close();
-                    let _ = window.hide();
+            match event {
+                WindowEvent::CloseRequested { api, .. } => {
+                    if window.label() == "main" {
+                        if QUITTING.load(Ordering::Relaxed) {
+                            return;
+                        }
+                        let app = window.app_handle().clone();
+                        if read_close_to_tray(&app) {
+                            api.prevent_close();
+                            let _ = window.hide();
+                        } else {
+                            QUITTING.store(true, Ordering::Relaxed);
+                            std::thread::spawn(move || {
+                                std::thread::sleep(std::time::Duration::from_millis(120));
+                                media::flush_on_exit(&app);
+                                app.exit(0);
+                            });
+                        }
+                    }
                 }
+                WindowEvent::Moved(pos) => {
+                    if window.label() == "main" && APP_READY.load(Ordering::Relaxed) {
+                        let now = std::time::SystemTime::now()
+                            .duration_since(std::time::UNIX_EPOCH)
+                            .map(|d| d.as_millis() as u64)
+                            .unwrap_or(0);
+                        if now.saturating_sub(LAST_POSITION_SAVE.load(Ordering::Relaxed)) > 400 {
+                            LAST_POSITION_SAVE.store(now, Ordering::Relaxed);
+                            let app = window.app_handle();
+                            if let Some(db) = app.try_state::<Mutex<Connection>>() {
+                                if let Ok(conn) = db.lock() {
+                                    let _ = crate::settings::set(
+                                        &conn,
+                                        "main_window_x",
+                                        &pos.x.to_string(),
+                                    );
+                                    let _ = crate::settings::set(
+                                        &conn,
+                                        "main_window_y",
+                                        &pos.y.to_string(),
+                                    );
+                                }
+                            }
+                        }
+                    }
+                }
+                _ => {}
             }
         })
         .invoke_handler(tauri::generate_handler![
@@ -200,7 +306,6 @@ pub fn run() {
             shelf::shelf_remove,
             shelf::shelf_open,
             shelf::shelf_start_drag,
-            notes::notes_list,
             notes::notes_list,
             notes::notes_create,
             notes::notes_update,

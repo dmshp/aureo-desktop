@@ -157,6 +157,7 @@ export default function NotchWindow() {
     activeTab,
     settings.notch_corner_radius,
     settings.notch_docked_flare,
+    settings.notch_horizontal_align,
   ]);
 
   // Auto-expand saat timer fokus selesai

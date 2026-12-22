@@ -30,6 +30,7 @@ export default function NumberStepper({
   const holdDelayRef = useRef<number | null>(null);
   const holdIntervalRef = useRef<number | null>(null);
   const holdingRef = useRef(false);
+  const holdTickRef = useRef(0);
 
   useEffect(() => {
     valueRef.current = value;
@@ -66,12 +67,24 @@ export default function NumberStepper({
     e.preventDefault();
     stopHold();
     holdingRef.current = true;
+    holdTickRef.current = 0;
 
     const tick = () => {
       if (!holdingRef.current) return;
       const next = applyDelta(delta);
+      holdTickRef.current += 1;
+
       if ((delta < 0 && next <= min) || (delta > 0 && next >= max)) {
         stopHold();
+        return;
+      }
+
+      if (holdTickRef.current === 8 || holdTickRef.current === 20) {
+        if (holdIntervalRef.current !== null) {
+          window.clearInterval(holdIntervalRef.current);
+          const speed = holdTickRef.current === 8 ? 45 : 25;
+          holdIntervalRef.current = window.setInterval(tick, speed);
+        }
       }
     };
 

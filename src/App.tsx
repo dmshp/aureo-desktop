@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { ping, dbHealth } from "./lib/tauri";
+import { getAppVersion } from "./lib/system";
 import { currentWindowLabel } from "./lib/window";
 import NotchWindow from "./features/notch/NotchWindow";
 import SettingsView from "./features/settings/SettingsView";
@@ -28,6 +29,7 @@ import ErrorBoundary from "./components/ErrorBoundary";
 import PageHeader from "./components/PageHeader";
 import { ensureNotchEventSync } from "./stores/notchStore";
 import { useToastStore } from "./stores/toastStore";
+import { useSettingsStore } from "./stores/settingsStore";
 import aureoLogo from "./assets/aureo-logo.png";
 
 interface Status {
@@ -45,6 +47,16 @@ type MainTab =
   | "calendar"
   | "settings";
 
+const VALID_TABS: MainTab[] = [
+  "overview",
+  "music",
+  "focus",
+  "todo",
+  "shelf",
+  "calendar",
+  "settings",
+];
+
 const NAV_ITEMS: {
   id: MainTab;
   label: string;
@@ -61,7 +73,14 @@ const NAV_ITEMS: {
 
 function MainWindow() {
   const [status, setStatus] = useState<Status>({});
-  const [tab, setTab] = useState<MainTab>("overview");
+  const [appVersion, setAppVersion] = useState("");
+  const [tab, setTab] = useState<MainTab>(() => {
+    const saved = useSettingsStore.getState().settings.ui_last_tab as MainTab | undefined;
+    if (saved && VALID_TABS.includes(saved)) return saved;
+    return "overview";
+  });
+
+  const closeToTray = useSettingsStore((s) => s.settings.close_to_tray);
 
   useEffect(() => {
     (async () => {
@@ -73,12 +92,22 @@ function MainWindow() {
         setStatus({ err: String(e) });
       }
     })();
+    getAppVersion().then(setAppVersion).catch(() => {});
   }, []);
+
+  useEffect(() => {
+    const cur = useSettingsStore.getState().settings.ui_last_tab;
+    if (cur !== tab) {
+      useSettingsStore.getState().set("ui_last_tab", tab);
+    }
+  }, [tab]);
 
   useEffect(() => {
     let unlisten: (() => void) | null = null;
     listen<string>("navigate-tab", (e) => {
-      if (e.payload) setTab(e.payload as MainTab);
+      if (e.payload && VALID_TABS.includes(e.payload as MainTab)) {
+        setTab(e.payload as MainTab);
+      }
     }).then((fn) => {
       unlisten = fn;
     });
@@ -106,6 +135,37 @@ function MainWindow() {
     };
   }, []);
 
+  // Shortcut keyboard: Ctrl+1..7 pindah tab, Ctrl+W tutup
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      const t = e.target;
+      const isTyping =
+        t instanceof HTMLElement &&
+        (t.tagName === "INPUT" ||
+          t.tagName === "TEXTAREA" ||
+          t.tagName === "SELECT" ||
+          t.isContentEditable);
+      if (isTyping) return;
+
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) {
+        if (e.key >= "1" && e.key <= "7") {
+          const item = NAV_ITEMS[Number(e.key) - 1];
+          if (item) {
+            e.preventDefault();
+            setTab(item.id);
+          }
+          return;
+        }
+        if (e.key.toLowerCase() === "w") {
+          e.preventDefault();
+          getCurrentWindow().close().catch(() => {});
+        }
+      }
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, []);
+
   const handleTitlebarMouseDown = (e: ReactMouseEvent) => {
     if (e.button !== 0) return;
     const target = e.target as HTMLElement;
@@ -123,7 +183,6 @@ function MainWindow() {
 
   return (
     <main className="h-screen flex flex-col bg-[var(--color-bg-primary)] text-[var(--color-text-primary)] overflow-hidden">
-      {/* Custom titlebar */}
       <header
         onMouseDown={handleTitlebarMouseDown}
         className="h-9 shrink-0 px-3 flex items-center justify-between gap-2 border-b border-[var(--color-border)] select-none"
@@ -153,7 +212,7 @@ function MainWindow() {
           <button
             type="button"
             onClick={handleClose}
-            title="Tutup ke tray"
+            title={closeToTray ? "Tutup ke tray" : "Keluar aplikasi"}
             aria-label="Tutup"
             className="aureo-icon-btn aureo-icon-btn-danger w-8 h-8"
           >
@@ -162,9 +221,7 @@ function MainWindow() {
         </div>
       </header>
 
-      {/* Body: sidebar + content */}
       <div className="flex-1 flex min-h-0">
-        {/* Sidebar */}
         <aside className="w-56 shrink-0 border-r border-[var(--color-border)] bg-[var(--color-bg-secondary)] flex flex-col min-h-0">
           <div className="px-4 pt-4 pb-3 shrink-0">
             <div className="flex items-center gap-2.5">
@@ -192,12 +249,15 @@ function MainWindow() {
                 <button
                   key={id}
                   onClick={() => setTab(id)}
-                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-[var(--radius-md)] text-sm transition-colors ${
+                  className={`relative w-full flex items-center gap-2.5 px-3 py-2 rounded-[var(--radius-md)] text-sm transition-colors ${
                     active
                       ? "bg-[var(--color-bg-tertiary)] text-[var(--color-text-primary)] font-medium"
                       : "text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-text-primary)]"
                   }`}
                 >
+                  {active && (
+                    <span className="absolute left-0 top-1.5 bottom-1.5 w-0.5 rounded-r-full bg-[var(--color-accent)]" />
+                  )}
                   <Icon size={15} />
                   <span className="truncate">{label}</span>
                 </button>
@@ -205,12 +265,14 @@ function MainWindow() {
             })}
           </nav>
 
-          <div className="px-4 py-2.5 border-t border-[var(--color-border)] text-[10px] text-[var(--color-text-tertiary)] shrink-0 font-mono">
-            {status.ping ?? "…"} · {status.db ?? "…"}
+          <div className="px-4 py-2.5 border-t border-[var(--color-border)] text-[10px] text-[var(--color-text-tertiary)] shrink-0 flex items-center justify-between gap-2">
+            <span className="font-mono truncate">
+              {status.ping ?? "…"} · {status.db ?? "…"}
+            </span>
+            <span className="font-mono shrink-0">v{appVersion || "?"}</span>
           </div>
         </aside>
 
-        {/* Content */}
         <section className="flex-1 min-w-0 overflow-y-auto">
           <div className="p-8 max-w-[1400px] mx-auto">
             <ErrorBoundary key={tab} label={`Tab ${tab}`}>

@@ -121,3 +121,31 @@ npm run build       # build frontend production
 - [ ] Stepper: klik sekali 1 langkah; tekan-tahan −/+ berulang cepat setelah ~0,45 detik dan berhenti di min/max; `↑`/`↓` keyboard bekerja; disabled saat timer Focus berjalan.
 - [ ] Semua tombol (primary/secondary/ghost/danger), input, select, checkbox, textarea, icon button konsisten dan punya focus ring aksen.
 - [ ] Empty state di To-do, Shelf, Music (Top 3), Focus (riwayat) tampil seragam.
+
+## Manual QA — v0.1.6 Tambahan
+
+### Lifecycle & Window
+- [ ] Buka Aureo dua kali → instance kedua tidak terbuka; MainWindow yang ada naik ke depan.
+- [ ] Geser MainWindow lalu tutup & buka lagi → posisi diingat; jika monitor dicabut, jatuh ke tengah.
+- [ ] `Tutup ke tray` OFF → tombol × keluar penuh (tray + Notch hilang). ON → ke tray.
+- [ ] Tab terakhir (mis. Music) diingat setelah restart.
+
+### Navigasi
+- [ ] `Ctrl+1..7` pindah tab; `Ctrl+W` menutup (mengikuti mode close). Di input tidak memicu.
+- [ ] Footer sidebar menampilkan versi aplikasi + `ping · db`.
+- [ ] Item sidebar aktif memiliki garis aksen kiri.
+
+### Dynamic Notch
+- [ ] `Posisi horizontal` Kiri/Tengah/Kanan menggeser Notch (docked & mengambang).
+- [ ] `Sembunyikan saat aplikasi lain fullscreen` ON → Notch hilang saat ada video fullscreen di monitor, muncul lagi saat keluar.
+- [ ] Toggle OFF → Notch tidak pernah auto-hide.
+
+### Music & Focus
+- [ ] Listening Dashboard range **Semua** menghitung seluruh riwayat.
+- [ ] Tombol cepat `−0.3s` / `+0.3s` di tab Music mengubah offset lirik dan persist setelah restart.
+- [ ] Suara Focus (Beep / Chime / Senyap) diterapkan saat sesi selesai; Senyap = tidak ada bunyi.
+- [ ] Reminder to-do masih memicu toast + notifikasi Windows (format `21 Des 2026, 14:59`) dan tidak dobel setelah restart.
+
+### Tema & Stepper
+- [ ] Aksen warna Indigo/Aurora/Ember/Emerald/Mono mengubah tombol, tab aktif, ring timer, progress, highlight lirik; light mode tetap kontras.
+- [ ] Stepper −/+: setelah beberapa tick, kecepatan naik; berhenti di min/max.

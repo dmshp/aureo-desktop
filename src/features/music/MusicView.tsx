@@ -22,12 +22,13 @@ import {
 import PageHeader from "../../components/PageHeader";
 import EmptyState from "../../components/EmptyState";
 
-type RangeKey = "today" | "week" | "month" | "custom";
+type RangeKey = "today" | "week" | "month" | "all" | "custom";
 
 const RANGE_LABELS: { id: RangeKey; label: string }[] = [
   { id: "today", label: "Hari ini" },
   { id: "week", label: "Minggu ini" },
   { id: "month", label: "Bulan ini" },
+  { id: "all", label: "Semua waktu" },
   { id: "custom", label: "Custom" },
 ];
 
@@ -60,6 +61,7 @@ export default function MusicView() {
   const lyricsOffsetMs = useSettingsStore((s) => s.settings.lyrics_offset_ms);
   const activeLineRef = useRef<HTMLDivElement | null>(null);
   const lyricsContainerRef = useRef<HTMLDivElement | null>(null);
+  const setSetting = useSettingsStore((s) => s.set);
 
   useEffect(() => {
     if (state?.available && state.title) {
@@ -156,13 +158,36 @@ export default function MusicView() {
         description="Terhubung ke Windows Media Session (SMTC) — kontrol Spotify, YouTube, VLC, dan pemutar lain yang didukung."
         icon={Music2}
         actions={
-          <button
-            onClick={() => fetchLyricsForCurrent(true)}
-            className="aureo-btn aureo-btn-secondary"
-          >
-            <RefreshCw size={13} className={lyricsLoading ? "animate-spin" : ""} />
-            Muat ulang lirik
-          </button>
+          <>
+            <div className="flex items-center gap-1 rounded-[var(--radius-md)] border border-[var(--color-border)] px-1.5 py-1 text-xs">
+              <button
+                type="button"
+                onClick={() => setSetting("lyrics_offset_ms", Math.max(0, lyricsOffsetMs - 300))}
+                className="px-1.5 py-0.5 rounded hover:bg-[var(--color-bg-hover)]"
+                title="Percepat 0.3 s"
+              >
+                −0.3s
+              </button>
+              <span className="font-mono tabular-nums min-w-[44px] text-center text-[var(--color-text-secondary)]">
+                {lyricsOffsetMs}ms
+              </span>
+              <button
+                type="button"
+                onClick={() => setSetting("lyrics_offset_ms", Math.min(2000, lyricsOffsetMs + 300))}
+                className="px-1.5 py-0.5 rounded hover:bg-[var(--color-bg-hover)]"
+                title="Perlambat 0.3 s"
+              >
+                +0.3s
+              </button>
+            </div>
+            <button
+              onClick={() => fetchLyricsForCurrent(true)}
+              className="aureo-btn aureo-btn-secondary"
+            >
+              <RefreshCw size={13} className={lyricsLoading ? "animate-spin" : ""} />
+              Muat ulang lirik
+            </button>
+          </>
         }
       />
 

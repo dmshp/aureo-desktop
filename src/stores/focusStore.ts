@@ -3,7 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import * as api from "../lib/focus";
 import { useToastStore } from "./toastStore";
 import { useSettingsStore } from "./settingsStore";
-import { playCompletionBeep } from "../lib/sound";
+import { playCompletionBeep, playCompletionChime } from "../lib/sound";
 import { isNotchWindow } from "../lib/window";
 import { reportError } from "../lib/errors";
 
@@ -73,11 +73,11 @@ export const useFocusStore = create<FocusStore>((set, get) => ({
         kind: "success",
       });
 
-      if (
-        useSettingsStore.getState().settings.notifications_enabled &&
-        isNotchWindow()
-      ) {
-        playCompletionBeep();
+      const stSettings = useSettingsStore.getState().settings;
+      if (stSettings.notifications_enabled && isNotchWindow()) {
+        const sound = stSettings.focus_sound ?? "beep";
+        if (sound === "beep") playCompletionBeep();
+        else if (sound === "chime") playCompletionChime();
       }
 
       get().refreshState();

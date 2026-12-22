@@ -551,6 +551,7 @@ pub fn music_dashboard_get(
             "strftime('%Y-%m', played_at, 'localtime') = strftime('%Y-%m', 'now', 'localtime')"
                 .to_string()
         }
+        "all" => "1 = 1".to_string(),
         "custom" => {
             let f = from
                 .filter(|s| !s.trim().is_empty())
